@@ -1,0 +1,3187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Berkat Motor - Bengkel Mobil Jl. Jendral Sudriman Tibung Raya Kandangan</title>
+  <!-- Inline PWA Web App Manifest (Portrait Smartphone) -->
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #090d16;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 999px;
+    }
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      50% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+    }
+    .btn-action-pulse {
+      animation: pulseRing 1.3s infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased flex items-center justify-center">
+
+  <!-- =========================================================
+       PORTRAIT SMARTPHONE CONTAINER (9:16 ON DESKTOP, FULL ON MOBILE)
+  ========================================================= -->
+  <div id="phone-frame" class="relative w-full h-full max-w-[480px] mx-auto overflow-hidden bg-slate-950 shadow-[0_0_50px_rgba(0,0,0,0.85)] sm:border-x sm:border-slate-800">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- =========================================================
+         TOP PORTRAIT HUD BAR (PLAYER INFO, 4-MIN TIMER, SLOTS, SCORE)
+    ========================================================= -->
+    <div id="hud-top" class="hidden pointer-events-none absolute top-0 inset-x-0 z-20 p-2.5 space-y-1.5">
+      <!-- Top Row: Avatar, Score, 4-Min Timer, Quick Buttons -->
+      <div class="pointer-events-auto flex items-center justify-between gap-1.5 bg-slate-950/90 backdrop-blur-md border border-slate-800 rounded-2xl px-2.5 py-1.5 shadow-lg">
+        <div class="flex items-center gap-2 min-w-0">
+          <canvas id="hud-avatar-canvas" width="36" height="40" class="w-8 h-9 rounded-xl bg-slate-900 border border-slate-700 shrink-0"></canvas>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1">
+              <span id="hud-player-name" class="text-xs font-black text-white truncate max-w-[78px]">Player</span>
+              <span id="hud-player-count" class="text-[9px] font-extrabold bg-slate-800 text-sky-300 px-1.5 py-0.5 rounded-full">1/10</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-bold mt-0.5">
+              <span class="text-emerald-400">⭐ <span id="hud-player-score" class="font-mono font-black">0</span></span>
+              <span id="hud-held-item" class="truncate max-w-[80px]"><span class="text-slate-400">Kosong</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Minute Countdown Badge -->
+        <div id="hud-timer-box" class="bg-slate-900 border border-amber-500/40 rounded-xl px-2 py-1 text-center shrink-0">
+          <div class="text-[8px] font-extrabold uppercase tracking-wider text-slate-400 leading-none">Sisa Waktu</div>
+          <div id="hud-timer" class="font-mono font-black text-xs text-amber-300 leading-tight mt-0.5">04:00</div>
+        </div>
+
+        <!-- Quick Action Icons -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-hud-music" type="button" title="Musik"
+            class="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center justify-center">
+            🎵
+          </button>
+          <button id="btn-hud-rank" type="button" title="Klasemen 1-10"
+            class="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center justify-center">
+            🏆
+          </button>
+          <button id="btn-toggle-cam" type="button" title="Kamera"
+            class="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center justify-center">
+            🎥
+          </button>
+          <button id="btn-exit-lobby" type="button" title="Selesai & Lihat Hasil"
+            class="w-7 h-7 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 text-xs font-bold flex items-center justify-center">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Second Row: 2 Car Service Slots Status -->
+      <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+        <div class="bg-slate-950/80 backdrop-blur-sm border border-blue-500/30 rounded-xl px-2.5 py-1 flex items-center justify-between">
+          <span class="font-extrabold text-blue-300">🔧 Reddiy:</span>
+          <span id="hud-slot1-status" class="font-bold text-slate-200 truncate ml-1">Menunggu</span>
+        </div>
+        <div class="bg-slate-950/80 backdrop-blur-sm border border-emerald-500/30 rounded-xl px-2.5 py-1 flex items-center justify-between">
+          <span class="font-extrabold text-emerald-300">🔧 Syifa:</span>
+          <span id="hud-slot2-status" class="font-bold text-slate-200 truncate ml-1">Menunggu</span>
+        </div>
+      </div>
+
+      <!-- Collapsible Leaderboard Drawer -->
+      <div id="hud-leaderboard-drawer" class="hidden pointer-events-auto bg-slate-950/95 backdrop-blur-md border border-amber-500/40 rounded-2xl p-2.5 shadow-2xl">
+        <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+          <span class="text-[11px] font-black text-amber-400">🏆 KLASEMEN BENGKEL (TOP 10)</span>
+          <button id="btn-close-rank" type="button" class="text-[10px] font-bold text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800">Tutup</button>
+        </div>
+        <ul id="hud-leaderboard-list" class="space-y-1 text-[11px] max-h-44 overflow-y-auto"></ul>
+      </div>
+    </div>
+
+    <!-- Floating Toast Notifications -->
+    <div id="toast-container" class="pointer-events-none absolute top-24 inset-x-4 z-30 flex flex-col items-center gap-1.5"></div>
+
+    <!-- =========================================================
+         PORTRAIT THUMB CONTROLS: LEFT ANALOG, RIGHT BUTTONS "A" & "B"
+    ========================================================= -->
+    <div id="hud-controls" class="hidden pointer-events-none absolute inset-0 z-20">
+      <!-- LEFT: VIRTUAL ANALOG JOYSTICK -->
+      <div id="joystick-zone" class="pointer-events-auto absolute bottom-5 left-3 w-[124px] h-[124px] rounded-full bg-slate-900/50 backdrop-blur-sm border-2 border-slate-300/35 shadow-inner flex items-center justify-center">
+        <div class="absolute top-2 w-1.5 h-1.5 rounded-full bg-slate-300/60"></div>
+        <div class="absolute bottom-2 w-1.5 h-1.5 rounded-full bg-slate-300/60"></div>
+        <div class="absolute left-2 w-1.5 h-1.5 rounded-full bg-slate-300/60"></div>
+        <div class="absolute right-2 w-1.5 h-1.5 rounded-full bg-slate-300/60"></div>
+        <div id="joystick-knob" class="w-[52px] h-[52px] rounded-full bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-sky-100 shadow-[0_4px_16px_rgba(56,189,248,0.65)] flex items-center justify-center transition-transform duration-75">
+          <div class="w-4 h-4 rounded-full bg-white/35"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: ACTION BUTTONS "B" (DORONG) & "A" (AMBIL / LEPAS / SERAH) -->
+      <div class="pointer-events-auto absolute bottom-6 right-3 flex items-end gap-2.5">
+        <!-- BUTTON B: PUSH OTHER PLAYER -->
+        <button id="btn-action-b" type="button"
+          class="w-[68px] h-[68px] rounded-full bg-gradient-to-b from-rose-500 via-rose-600 to-red-700 active:scale-90 border-[3px] border-rose-100/90 shadow-[0_8px_22px_rgba(225,29,72,0.5)] flex flex-col items-center justify-center transition-transform duration-75">
+          <span class="font-mono font-black text-xl text-white leading-none">B</span>
+          <span id="btn-action-b-label" class="mt-0.5 text-[8.5px] font-black uppercase tracking-wider text-rose-950 bg-white/90 px-1.5 py-0.5 rounded-full max-w-[62px] truncate">DORONG</span>
+        </button>
+
+        <!-- BUTTON A: PICK UP / DROP / DELIVER ITEM -->
+        <button id="btn-action-a" type="button"
+          class="w-[74px] h-[74px] mb-2 rounded-full bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 active:scale-90 border-4 border-amber-100/90 shadow-[0_8px_24px_rgba(245,158,11,0.55)] flex flex-col items-center justify-center transition-transform duration-75">
+          <span class="font-mono font-black text-2xl text-slate-950 leading-none">A</span>
+          <span id="btn-action-label" class="mt-0.5 text-[8.5px] font-black uppercase tracking-wider text-slate-950 bg-white/90 px-1.5 py-0.5 rounded-full max-w-[66px] truncate">AMBIL</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         GAME OVER / EXIT RESULTS MODAL (RANKING 1-10 & PLAYER SCORE)
+    ========================================================= -->
+    <div id="result-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col p-4 overflow-y-auto">
+      <div class="bg-gradient-to-br from-amber-500/20 via-slate-900 to-blue-950/50 border border-amber-500/40 rounded-2xl p-4 text-center shrink-0">
+        <span id="result-reason-badge" class="inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950">
+          ⏰ WAKTU 4 MENIT HABIS
+        </span>
+        <h2 class="text-xl font-black text-white mt-2">Hasil Raihan Poin Bengkel</h2>
+        <p class="text-[11px] text-slate-300 mt-0.5">Berkat Motor • Jl. Jendral Sudriman Tibung Raya Kandangan</p>
+
+        <!-- Current Player Summary Card -->
+        <div class="mt-3 bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-3 flex items-center justify-between text-left">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold text-slate-400 uppercase">Capaian Kamu</div>
+            <div id="result-player-name" class="text-sm font-black text-white truncate">Player</div>
+            <div id="result-player-hp" class="text-[11px] font-mono text-slate-400">08xxxxxxxx</div>
+          </div>
+          <div class="text-right shrink-0 ml-2">
+            <div id="result-player-rank" class="text-xs font-black text-amber-400">Peringkat #1</div>
+            <div class="text-2xl font-mono font-black text-emerald-400 leading-tight">
+              <span id="result-player-score">0</span> <span class="text-xs font-sans font-bold text-slate-300">Poin</span>
+            </div>
+          </div>
+        </div>
+        <div id="result-sync-status" class="mt-2 text-[10px] font-bold text-sky-300">
+          💾 Raihan poin berhasil disimpan!
+        </div>
+      </div>
+
+      <!-- Top 1 - 10 Leaderboard Table -->
+      <div class="mt-3 flex-1 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col min-h-[210px]">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800 shrink-0">
+          <span class="text-xs font-black text-amber-400">🏆 PERINGKAT 1 – 10 TERBAIK</span>
+          <span class="text-[10px] text-slate-400 font-bold">Nama • No. HP • Poin</span>
+        </div>
+        <div id="result-top10-list" class="space-y-1.5 overflow-y-auto flex-1 pr-0.5"></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="mt-3 grid grid-cols-2 gap-2.5 shrink-0">
+        <button id="btn-result-lobby" type="button"
+          class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-xs py-3 px-4 rounded-2xl transition">
+          Ganti Player / Lobby
+        </button>
+        <button id="btn-result-replay" type="button"
+          class="bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-105 text-slate-950 font-black text-xs py-3 px-4 rounded-2xl shadow-lg shadow-amber-500/20 transition">
+          Main Lagi (4 Menit) ↻
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         PORTRAIT LOBBY & REGISTRATION SCREEN (CLEAN & PLAYER-FOCUSED)
+    ========================================================= -->
+    <div id="lobby-modal" class="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col overflow-y-auto">
+      <!-- Top Hero Header -->
+      <div class="bg-gradient-to-br from-blue-950 via-slate-900 to-amber-950/90 px-4 pt-5 pb-4 border-b border-slate-800 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 rounded-full shadow">
+            4 MENIT • MAX 10 PLAYER
+          </span>
+          <button id="btn-lobby-music" type="button" class="text-[11px] font-extrabold bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full transition">
+            🎵 Musik: ON
+          </button>
+        </div>
+        <h1 class="text-2xl font-black text-amber-400 tracking-tight leading-none drop-shadow">
+          Berkat Motor
+        </h1>
+        <p class="text-xs sm:text-sm font-bold text-slate-100 mt-1 leading-snug">
+          Bengkel Mobil Jl. Jendral Sudriman Tibung Raya Kandangan
+        </p>
+      </div>
+
+      <!-- Portrait Form & 15 Character Picker -->
+      <div class="p-4 space-y-3.5 flex-1">
+        <!-- Name & Phone Inputs -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="input-nama" class="block text-[11px] font-bold text-slate-300 mb-1">Nama Player <span class="text-rose-400">*</span></label>
+            <input id="input-nama" type="text" maxlength="16" placeholder="Nama kamu..."
+              class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-slate-500 outline-none" />
+          </div>
+          <div>
+            <label for="input-hp" class="block text-[11px] font-bold text-slate-300 mb-1">Nomor HP <span class="text-rose-400">*</span></label>
+            <input id="input-hp" type="tel" maxlength="15" placeholder="0812xxxx..."
+              class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-slate-500 outline-none" />
+          </div>
+        </div>
+
+        <!-- 15 Character Model Selector -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-[11px] font-bold text-slate-300">
+              Pilih Model Player: <span id="selected-avatar-name" class="text-amber-400 font-extrabold">#1 Mekanik Biru</span>
+            </label>
+            <span class="text-[10px] text-slate-400">15 Model</span>
+          </div>
+          <div id="avatar-grid" class="grid grid-cols-5 gap-1.5 bg-slate-900/90 p-2 rounded-2xl border border-slate-800"></div>
+        </div>
+
+        <!-- Optional BOT Checkbox (Unchecked by default) -->
+        <label for="checkbox-add-bots" class="flex items-center justify-between bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer transition">
+          <div class="pr-2">
+            <div class="text-xs font-extrabold text-slate-100">Tambahkan BOT</div>
+            <div class="text-[10px] text-slate-400">Centang jika ingin ditemani pemain komputer di bengkel.</div>
+          </div>
+          <input id="checkbox-add-bots" type="checkbox"
+            class="w-5 h-5 rounded accent-amber-400 cursor-pointer shrink-0" />
+        </label>
+
+        <!-- Validation Error -->
+        <div id="lobby-error" class="hidden bg-rose-950/90 border border-rose-500/70 text-rose-200 text-xs font-bold px-3 py-2 rounded-xl"></div>
+
+        <!-- Primary Play Button -->
+        <button id="btn-start-game" type="button"
+          class="w-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 hover:brightness-105 active:scale-[0.98] text-slate-950 font-black text-sm py-3.5 px-5 rounded-2xl shadow-lg shadow-amber-500/25 transition flex items-center justify-center gap-2">
+          <span>MASUK BENGKEL (4 MENIT)</span>
+          <span>➔</span>
+        </button>
+
+        <!-- Compact Mission & Hazard Guide -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-1.5 text-[11px] text-slate-300">
+          <div class="font-extrabold text-amber-400 uppercase tracking-wider text-[10px]">🛠️ Aturan Main & Multiplayer</div>
+          <p>• Durasi bermain <b>4 Menit</b> per pemain. Pemain yang masuk kapan saja tetap <b>langsung bertemu & bermain bersama</b> di dalam bengkel!</p>
+          <p>• Bantu mekanik <b>Reddiy</b> & <b>Syifa</b> mengambilkan <b>Oli, Kunci, Kompressor, Ban,</b> atau <b>Aki</b> di pos <b>H. Rudi</b> (<b>+10 Poin</b> tiap cocok).</p>
+          <p>• Hindari <b>Tumpahan Oli</b> acak di lantai bengkel & kendaraan jalan raya agar tidak terjatuh!</p>
+          <div class="pt-1 border-t border-slate-800 flex flex-wrap justify-between gap-1 text-[10px] text-slate-400 font-bold">
+            <span>🕹️ Analog Jalan (Kiri)</span>
+            <span>🅰️ Ambil/Lepas • 🅱️ Dorong (Kanan)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 0. SILENT BACKGROUND ENDPOINTS (FIREBASE REALTIME DB & GOOGLE SHEETS)
+     * ============================================================================
+     */
+    const DEFAULT_FIREBASE_URL = "https://game-berkat-motor-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyiUV2ZjAjATzCmKc00oO9sYk6on8Jl9jg9g7CN_QTEUb0WUuz4auRpodjyfqN6HXp3/exec";
+
+    /**
+     * ============================================================================
+     * 1. PWA PORTRAIT MANIFEST SETUP
+     * ============================================================================
+     */
+    (function setupPortraitPWA() {
+      try {
+        const manifest = {
+          name: "Berkat Motor - Bengkel Mobil Jl. Jendral Sudriman Tibung Raya Kandangan",
+          short_name: "Berkat Motor",
+          start_url: ".",
+          display: "standalone",
+          orientation: "portrait",
+          background_color: "#090d16",
+          theme_color: "#0f172a",
+          icons: [
+            {
+              src: "data:image/svg+xml;utf8," + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#1e3a8a"/><text x="64" y="56" font-family="sans-serif" font-weight="900" font-size="22" fill="#fbbf24" text-anchor="middle">BERKAT</text><text x="64" y="84" font-family="sans-serif" font-weight="900" font-size="22" fill="#ffffff" text-anchor="middle">MOTOR</text></svg>'
+              ),
+              sizes: "128x128",
+              type: "image/svg+xml"
+            }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+        document.getElementById("pwa-manifest").setAttribute("href", URL.createObjectURL(blob));
+      } catch (e) {}
+    })();
+
+    /**
+     * ============================================================================
+     * 2. FUNNY BACKGROUND MUSIC & SOUND EFFECTS (WEB AUDIO API)
+     * ============================================================================
+     */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let musicEnabled = true;
+      let bgmInterval = null;
+      let stepIndex = 0;
+
+      const MELODY_NOTES = [
+        523.25, 0, 659.25, 587.33, 523.25, 392.00, 440.00, 493.88,
+        523.25, 659.25, 783.99, 659.25, 587.33, 0, 587.33, 0,
+        659.25, 587.33, 523.25, 440.00, 392.00, 523.25, 659.25, 523.25,
+        587.33, 493.88, 392.00, 493.88, 523.25, 0, 523.25, 0
+      ];
+      const BASS_NOTES = [
+        130.81, 196.00, 130.81, 196.00, 146.83, 220.00, 146.83, 196.00,
+        130.81, 196.00, 164.81, 196.00, 146.83, 220.00, 196.00, 146.83,
+        130.81, 196.00, 130.81, 174.61, 130.81, 196.00, 164.81, 130.81,
+        146.83, 196.00, 123.47, 196.00, 130.81, 196.00, 130.81, 0
+      ];
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume();
+        }
+      }
+
+      function playNote(freq, type, duration, vol, delay = 0, slideTo = null) {
+        try {
+          ensureContext();
+          if (!ctx || !freq) return;
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      function startFunnyBGM() {
+        if (bgmInterval) return;
+        ensureContext();
+        bgmInterval = setInterval(() => {
+          if (!musicEnabled) return;
+          ensureContext();
+          const mFreq = MELODY_NOTES[stepIndex % MELODY_NOTES.length];
+          const bFreq = BASS_NOTES[stepIndex % BASS_NOTES.length];
+
+          if (mFreq > 0) {
+            playNote(mFreq, "triangle", 0.16, 0.065, 0, mFreq * 1.015);
+          }
+          if (bFreq > 0) {
+            playNote(bFreq, "sine", 0.17, 0.08, 0);
+          }
+          if (stepIndex % 2 === 1) {
+            playNote(1150, "square", 0.03, 0.015, 0);
+          }
+          stepIndex++;
+        }, 215);
+      }
+
+      function toggleMusic() {
+        musicEnabled = !musicEnabled;
+        if (musicEnabled) startFunnyBGM();
+        return musicEnabled;
+      }
+
+      return {
+        isMusicOn: () => musicEnabled,
+        startMusic: startFunnyBGM,
+        toggleMusic,
+        pickup() {
+          playNote(480, "sine", 0.09, 0.14, 0, 760);
+        },
+        success() {
+          playNote(523.25, "triangle", 0.11, 0.18, 0);
+          playNote(659.25, "triangle", 0.11, 0.18, 0.08);
+          playNote(783.99, "triangle", 0.12, 0.18, 0.16);
+          playNote(1046.5, "triangle", 0.24, 0.2, 0.24);
+        },
+        angryThrow() {
+          playNote(310, "sawtooth", 0.16, 0.16, 0, 120);
+          playNote(180, "square", 0.22, 0.16, 0.11, 95);
+        },
+        slipOil() {
+          playNote(420, "sine", 0.24, 0.18, 0, 1280);
+          playNote(140, "triangle", 0.22, 0.22, 0.22, 65);
+        },
+        crash() {
+          playNote(150, "sawtooth", 0.18, 0.2, 0, 75);
+          playNote(110, "square", 0.25, 0.2, 0.1, 55);
+        },
+        push() {
+          playNote(240, "triangle", 0.11, 0.2, 0, 420);
+          playNote(160, "sine", 0.14, 0.18, 0.05, 90);
+        },
+        timeUp() {
+          playNote(523.25, "triangle", 0.15, 0.18, 0);
+          playNote(493.88, "triangle", 0.15, 0.18, 0.15);
+          playNote(440.00, "triangle", 0.15, 0.18, 0.30);
+          playNote(392.00, "triangle", 0.35, 0.2, 0.45);
+        },
+        carDone() {
+          playNote(440, "sine", 0.12, 0.12, 0);
+          playNote(554.37, "sine", 0.18, 0.14, 0.1);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 3. CONSTANTS, 5 ITEMS & 15 PLAYER MODELS
+     * ============================================================================
+     */
+    const WORLD_WIDTH = 940;
+    const WORLD_HEIGHT = 1660;
+    const MAX_PLAYERS = 10;
+    const SESSION_DURATION_SECONDS = 240; // 4 Menit per pemain
+
+    const WORKSHOP_ITEMS = [
+      { id: "oli", name: "Oli", short: "OLI", color: "#f59e0b" },
+      { id: "kunci", name: "Kunci", short: "KUNCI", color: "#64748b" },
+      { id: "kompressor", name: "Kompressor", short: "KOMP", color: "#ef4444" },
+      { id: "ban", name: "Ban", short: "BAN", color: "#1e293b" },
+      { id: "aki", name: "Aki", short: "AKI", color: "#2563eb" }
+    ];
+
+    const AVATAR_MODELS = [
+      { id: 1, name: "Mekanik Biru", skin: "#f1c27d", shirt: "#2563eb", pants: "#1e293b", hair: "#1f2937", hat: "cap_blue" },
+      { id: 2, name: "Mekanik Merah", skin: "#e0ac69", shirt: "#dc2626", pants: "#1e293b", hair: "#111827", hat: "cap_red" },
+      { id: 3, name: "Kaos Kuning", skin: "#ffdbac", shirt: "#eab308", pants: "#334155", hair: "#451a03", hat: "none" },
+      { id: 4, name: "Seragam Hijau", skin: "#c68642", shirt: "#16a34a", pants: "#1e293b", hair: "#0f172a", hat: "cap_green" },
+      { id: 5, name: "Jaket Oranye", skin: "#f1c27d", shirt: "#ea580c", pants: "#1e3a8a", hair: "#27272a", hat: "none" },
+      { id: 6, name: "Kemeja Tosca", skin: "#ffdbac", shirt: "#0d9488", pants: "#1f2937", hair: "#3f2e3e", hat: "bandana" },
+      { id: 7, name: "Kaos Ungu", skin: "#e0ac69", shirt: "#7c3aed", pants: "#1e293b", hair: "#18181b", hat: "none" },
+      { id: 8, name: "Rompi Hitam", skin: "#f1c27d", shirt: "#334155", pants: "#0f172a", hair: "#78350f", hat: "cap_yellow" },
+      { id: 9, name: "Hijab Pink", skin: "#ffdbac", shirt: "#db2777", pants: "#334155", hair: "#be185d", hat: "hijab_pink" },
+      { id: 10, name: "Seragam Putih", skin: "#c68642", shirt: "#f8fafc", pants: "#1e3a8a", hair: "#09090b", hat: "peci" },
+      { id: 11, name: "Kaos Cyan", skin: "#f1c27d", shirt: "#0284c7", pants: "#1e293b", hair: "#713f12", hat: "glasses" },
+      { id: 12, name: "Jaket Coklat", skin: "#e0ac69", shirt: "#92400e", pants: "#1f2937", hair: "#18181b", hat: "none" },
+      { id: 13, name: "Hijab Tosca", skin: "#ffdbac", shirt: "#059669", pants: "#1e293b", hair: "#065f46", hat: "hijab_green" },
+      { id: 14, name: "Seragam Navy", skin: "#8d5524", shirt: "#1d4ed8", pants: "#0f172a", hair: "#09090b", hat: "cap_white" },
+      { id: 15, name: "Kaos Abu-Abu", skin: "#f1c27d", shirt: "#64748b", pants: "#1e293b", hair: "#991b1b", hat: "bandana" }
+    ];
+
+    /**
+     * ============================================================================
+     * 4. FIREBASE REALTIME DB BRIDGE (10-PLAYER LIVE SYNC, SHARED CARS & PUSH)
+     * ============================================================================
+     */
+    const FirebaseBridge = (() => {
+      const dbUrl = DEFAULT_FIREBASE_URL.replace(/\/+$/, "");
+
+      function isEnabled() {
+        return Boolean(dbUrl && dbUrl.startsWith("https://") && dbUrl.includes("firebase"));
+      }
+
+      async function publishWorkshopSlots(serviceCars) {
+        if (!isEnabled()) return;
+        try {
+          const payload = {
+            updatedAt: Date.now(),
+            slots: serviceCars.map((c) => ({
+              slotId: c.slotId,
+              phase: c.phase,
+              requestedItem: c.requestedItem,
+              itemsRemaining: c.itemsRemaining,
+              palette: c.palette
+            }))
+          };
+          await fetch(`${dbUrl}/workshop_slots.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {}
+      }
+
+      async function syncPlayer(localPlayer) {
+        if (!isEnabled()) return null;
+        try {
+          const now = Date.now();
+          await fetch(`${dbUrl}/active_players/${encodeURIComponent(localPlayer.id)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: localPlayer.id,
+              nama: localPlayer.nama,
+              no_hp: localPlayer.noHp,
+              model_id: localPlayer.modelId,
+              skor: localPlayer.score,
+              pos_x: Math.round(localPlayer.x),
+              pos_y: Math.round(localPlayer.y),
+              arah: localPlayer.dir,
+              item_bawa: localPlayer.heldItem || "",
+              status_jatuh: localPlayer.stunTimer > 0 ? 1 : 0,
+              last_active: now
+            })
+          });
+
+          const pushRes = await fetch(`${dbUrl}/push_events/${encodeURIComponent(localPlayer.id)}.json`);
+          if (pushRes.ok) {
+            const pushData = await pushRes.json();
+            if (pushData && pushData.by && now - Number(pushData.ts || 0) < 5000) {
+              fetch(`${dbUrl}/push_events/${encodeURIComponent(localPlayer.id)}.json`, { method: "DELETE" }).catch(() => {});
+              if (localPlayer.stunTimer <= 0) {
+                localPlayer.x += Number(pushData.dx || 24);
+                localPlayer.y += Number(pushData.dy || 8);
+                resolveEntityObstacles(localPlayer, 15);
+                triggerPlayerFall(localPlayer, `Didorong ${pushData.by} hingga terjatuh! 💥`, "push");
+              }
+            }
+          }
+
+          if (now - gameState.lastLocalSlotMutationAt > 1500) {
+            const slotsRes = await fetch(`${dbUrl}/workshop_slots.json`);
+            if (slotsRes.ok) {
+              const slotsData = await slotsRes.json();
+              if (slotsData && Array.isArray(slotsData.slots) && now - Number(slotsData.updatedAt || 0) < 25000) {
+                slotsData.slots.forEach((remoteSlot) => {
+                  const localCar = gameState.serviceCars.find((c) => c.slotId === remoteSlot.slotId);
+                  if (localCar && remoteSlot.requestedItem) {
+                    localCar.requestedItem = remoteSlot.requestedItem;
+                    localCar.itemsRemaining = Number(remoteSlot.itemsRemaining || 1);
+                    if (remoteSlot.palette) localCar.palette = remoteSlot.palette;
+                    if (remoteSlot.phase === "leaving" && localCar.phase === "repairing") {
+                      localCar.phase = "leaving";
+                      localCar.waitTimer = 0.2;
+                    }
+                  }
+                });
+              } else {
+                publishWorkshopSlots(gameState.serviceCars);
+              }
+            }
+          }
+
+          const allRes = await fetch(`${dbUrl}/active_players.json`);
+          if (!allRes.ok) return null;
+          const allData = await allRes.json();
+
+          if (!allData) return [];
+          const peers = [];
+          Object.keys(allData).forEach((key) => {
+            const item = allData[key];
+            if (!item || !item.id) return;
+            const age = now - Number(item.last_active || 0);
+            if (age > 45000) {
+              fetch(`${dbUrl}/active_players/${encodeURIComponent(key)}.json`, { method: "DELETE" }).catch(() => {});
+              return;
+            }
+            if (item.id !== localPlayer.id && age < 16000) {
+              peers.push(item);
+            }
+          });
+          return peers.slice(0, MAX_PLAYERS - 1);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function sendPushEvent(targetPlayerId, pusherName, dx, dy) {
+        if (!isEnabled() || !targetPlayerId) return;
+        try {
+          await fetch(`${dbUrl}/push_events/${encodeURIComponent(targetPlayerId)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              by: pusherName,
+              dx: Math.round(dx),
+              dy: Math.round(dy),
+              ts: Date.now()
+            })
+          });
+        } catch (e) {}
+      }
+
+      async function removePlayer(playerId) {
+        if (!isEnabled() || !playerId) return;
+        try {
+          await fetch(`${dbUrl}/active_players/${encodeURIComponent(playerId)}.json`, {
+            method: "DELETE"
+          });
+        } catch (e) {}
+      }
+
+      return {
+        isEnabled,
+        publishWorkshopSlots,
+        syncPlayer,
+        sendPushEvent,
+        removePlayer
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 5. GOOGLE SHEETS BRIDGE (NAMA, NO HP, SKOR & TOP 1-10 RECAP)
+     * ============================================================================
+     */
+    const GoogleSheetBridge = (() => {
+      const LOCAL_SCORES_KEY = "berkat_motor_local_scores";
+      const webAppUrl = DEFAULT_GAS_URL.trim();
+
+      function hasNativeGAS() {
+        return typeof window.google !== "undefined" && window.google.script && window.google.script.run;
+      }
+
+      function getMode() {
+        if (hasNativeGAS()) return "native";
+        if (webAppUrl && webAppUrl.startsWith("https://script.google.com/")) return "webapp";
+        return "offline";
+      }
+
+      function saveLocalScoreRecord(record) {
+        try {
+          const raw = localStorage.getItem(LOCAL_SCORES_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          const idx = list.findIndex((item) => item.no_hp === record.no_hp);
+          if (idx >= 0) {
+            list[idx].nama = record.nama;
+            list[idx].skor = Math.max(Number(list[idx].skor || 0), Number(record.skor || 0));
+            list[idx].skor_terakhir = Number(record.skor || 0);
+            list[idx].model_id = record.model_id || list[idx].model_id;
+          } else {
+            list.push({
+              nama: record.nama,
+              no_hp: record.no_hp,
+              skor: Number(record.skor || 0),
+              skor_terakhir: Number(record.skor || 0),
+              model_id: record.model_id || 1
+            });
+          }
+          list.sort((a, b) => b.skor - a.skor);
+          localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(list.slice(0, 50)));
+        } catch (e) {}
+      }
+
+      function getLocalScoreRecords() {
+        try {
+          const raw = localStorage.getItem(LOCAL_SCORES_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      async function callBackend(action, payload) {
+        const mode = getMode();
+        if (mode === "native") {
+          return new Promise((resolve) => {
+            try {
+              window.google.script.run
+                .withSuccessHandler((res) => resolve(res))
+                .withFailureHandler(() => resolve(null))
+                .handleApiRequest(JSON.stringify({ action, ...payload }));
+            } catch (e) {
+              resolve(null);
+            }
+          });
+        } else if (mode === "webapp") {
+          try {
+            const response = await fetch(webAppUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action, ...payload })
+            });
+            return await response.json();
+          } catch (e) {
+            return null;
+          }
+        }
+        return null;
+      }
+
+      return {
+        getMode,
+        saveLocalScoreRecord,
+        getLocalScoreRecords,
+        callBackend
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * 6. WORLD GEOMETRY & SOLID COLLISION BOUNDARIES
+     * ============================================================================
+     */
+    const WORLD = {
+      road: { x: 24, y: 0, w: 230, h: WORLD_HEIGHT },
+      sidewalk: { x: 254, y: 0, w: 46, h: WORLD_HEIGHT },
+      langgar: { x: 330, y: 40, w: 570, h: 380 },
+      workshop: { x: 325, y: 465, w: 580, h: 630 },
+      parking: { x: 325, y: 1110, w: 580, h: 510 },
+      slots: [
+        { id: 1, mechanicName: "Reddiy", shirtColor: "#2563eb", x: 545, y: 585, mechX: 460, mechY: 585 },
+        { id: 2, mechanicName: "Syifa", shirtColor: "#16a34a", x: 775, y: 745, mechX: 690, mechY: 745 }
+      ],
+      hRudi: { x: 645, y: 955, name: "H. Rudi" },
+      boxes: [
+        { itemId: "oli", x: 430, y: 1030 },
+        { itemId: "kunci", x: 535, y: 1030 },
+        { itemId: "kompressor", x: 645, y: 1030 },
+        { itemId: "ban", x: 755, y: 1030 },
+        { itemId: "aki", x: 860, y: 1030 }
+      ]
+    };
+
+    // Static solid building walls, mosque building, wudhu area, lift pillars, workbench, and item boxes
+    const STATIC_SOLID_RECTS = [
+      // Langgar Al-Husna main building (bx = 330+95 = 425, by = 40+62 = 102, bw = 310, bh = 250)
+      { x: 425, y: 102, w: 310, h: 250 },
+      // Tempat Wudhu inside Langgar yard
+      { x: WORLD.langgar.x + WORLD.langgar.w - 115, y: WORLD.langgar.y + 24, w: 90, h: 56 },
+      // Bengkel Berkat Motor Top Wall + Signboard
+      { x: WORLD.workshop.x, y: WORLD.workshop.y - 26, w: WORLD.workshop.w, h: 38 },
+      // Bengkel Right Wall
+      { x: WORLD.workshop.x + WORLD.workshop.w - 12, y: WORLD.workshop.y, w: 12, h: WORLD.workshop.h },
+      // Bengkel Bottom Wall
+      { x: WORLD.workshop.x, y: WORLD.workshop.y + WORLD.workshop.h - 12, w: WORLD.workshop.w, h: 12 },
+      // Bengkel Left Wall Pillars (leaving wide open entrance in the middle)
+      { x: WORLD.workshop.x, y: WORLD.workshop.y, w: 12, h: 70 },
+      { x: WORLD.workshop.x, y: WORLD.workshop.y + WORLD.workshop.h - 70, w: 12, h: 70 },
+      // Workbench inside workshop
+      { x: 790, y: 505, w: 85, h: 34 },
+      // Hydraulic lift pillars at Slot 1 & Slot 2
+      { x: WORLD.slots[0].x - 52, y: WORLD.slots[0].y - 12, w: 10, h: 24 },
+      { x: WORLD.slots[0].x + 42, y: WORLD.slots[0].y - 12, w: 10, h: 24 },
+      { x: WORLD.slots[1].x - 52, y: WORLD.slots[1].y - 12, w: 10, h: 24 },
+      { x: WORLD.slots[1].x + 42, y: WORLD.slots[1].y - 12, w: 10, h: 24 },
+      // 5 Item Boxes at H. Rudi's post
+      ...WORLD.boxes.map((b) => ({ x: b.x - 24, y: b.y - 22, w: 48, h: 44 }))
+    ];
+
+    function pushCircleOutOfRect(entity, rect, radius) {
+      const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < radius * radius) {
+        const dist = Math.sqrt(distSq);
+        if (dist > 0.0001) {
+          const overlap = radius - dist;
+          entity.x += (dx / dist) * overlap;
+          entity.y += (dy / dist) * overlap;
+        } else {
+          // Center is inside rect: push out along nearest edge
+          const leftPen = Math.abs(entity.x - rect.x);
+          const rightPen = Math.abs(rect.x + rect.w - entity.x);
+          const topPen = Math.abs(entity.y - rect.y);
+          const bottomPen = Math.abs(rect.y + rect.h - entity.y);
+          const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+          if (minPen === leftPen) entity.x = rect.x - radius;
+          else if (minPen === rightPen) entity.x = rect.x + rect.w + radius;
+          else if (minPen === topPen) entity.y = rect.y - radius;
+          else entity.y = rect.y + rect.h + radius;
+        }
+      }
+    }
+
+    function pushCircleOutOfCircle(entity, cx, cy, minDist) {
+      const dx = entity.x - cx;
+      const dy = entity.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minDist && dist > 0.0001) {
+        const overlap = minDist - dist;
+        entity.x += (dx / dist) * overlap;
+        entity.y += (dy / dist) * overlap;
+      }
+    }
+
+    function resolveEntityObstacles(entity, radius = 15) {
+      // 1. Buildings, walls, workbench, lift pillars, item boxes
+      for (const rect of STATIC_SOLID_RECTS) {
+        pushCircleOutOfRect(entity, rect, radius);
+      }
+
+      // 2. Service cars (cannot walk through or step on cars!)
+      for (const sc of gameState.serviceCars) {
+        const isVertical = Math.abs(Math.sin(sc.angle)) > 0.7;
+        const halfW = isVertical ? 23 : 43;
+        const halfH = isVertical ? 43 : 23;
+        pushCircleOutOfRect(
+          entity,
+          { x: sc.x - halfW, y: sc.y - halfH, w: halfW * 2, h: halfH * 2 },
+          radius
+        );
+      }
+
+      // 3. Road traffic cars & motorcycles (solid hull so players never step on them)
+      for (const tc of gameState.trafficCars) {
+        const halfW = tc.type === "car" ? 23 : 10;
+        const halfH = tc.type === "car" ? 43 : 20;
+        pushCircleOutOfRect(
+          entity,
+          { x: tc.x - halfW, y: tc.y - halfH, w: halfW * 2, h: halfH * 2 },
+          radius
+        );
+      }
+
+      // 4. NPCs (H. Rudi, Reddiy, Syifa)
+      pushCircleOutOfCircle(entity, WORLD.hRudi.x, WORLD.hRudi.y, radius + 16);
+      for (const slot of WORLD.slots) {
+        pushCircleOutOfCircle(entity, slot.mechX, slot.mechY, radius + 13);
+      }
+
+      // 5. World boundaries
+      entity.x = Math.max(36, Math.min(WORLD_WIDTH - 36, entity.x));
+      entity.y = Math.max(46, Math.min(WORLD_HEIGHT - 46, entity.y));
+    }
+
+    /**
+     * ============================================================================
+     * 7. GAME STATE (4-MIN TIMER, OPTIONAL BOTS, ASYNC MULTIPLAYER, CARS, OIL)
+     * ============================================================================
+     */
+    const gameState = {
+      started: false,
+      ended: false,
+      enableBots: false, // Default unchecked!
+      cameraMode: "follow",
+      camera: { x: 240, y: 520 },
+      localPlayer: {
+        id: "p_" + Math.random().toString(36).slice(2, 9),
+        nama: "",
+        noHp: "",
+        modelId: 1,
+        score: 0,
+        x: 420,
+        y: 890,
+        vx: 0,
+        vy: 0,
+        dir: "down",
+        heldItem: null,
+        stunTimer: 0,
+        fallAngle: 0,
+        walkCycle: 0,
+        remainingSeconds: SESSION_DURATION_SECONDS,
+        startedAt: 0
+      },
+      otherPlayers: [],
+      top10Leaderboard: [],
+      serviceCars: [
+        createServiceCarState(1),
+        createServiceCarState(2)
+      ],
+      trafficCars: [],
+      oilSpills: [],
+      oilSpawnTimer: 2.0,
+      particles: [],
+      floatingTexts: [],
+      thrownItems: [],
+      nearbyTarget: null,
+      nearbyPushPlayer: null,
+      lastFirebaseSyncAt: 0,
+      lastSheetSyncAt: 0,
+      lastLocalSlotMutationAt: 0,
+      lastTimerDisplay: ""
+    };
+
+    function createServiceCarState(slotId) {
+      const slot = WORLD.slots[slotId - 1];
+      const palettes = [
+        { body: "#e2e8f0", roof: "#f8fafc", accent: "#3b82f6" },
+        { body: "#dc2626", roof: "#ef4444", accent: "#fca5a5" },
+        { body: "#2563eb", roof: "#3b82f6", accent: "#93c5fd" },
+        { body: "#0d9488", roof: "#14b8a6", accent: "#99f6e4" },
+        { body: "#d97706", roof: "#f59e0b", accent: "#fde68a" },
+        { body: "#475569", roof: "#64748b", accent: "#cbd5e1" }
+      ];
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      return {
+        slotId,
+        phase: "entering",
+        x: 195,
+        y: slot.y + 240,
+        angle: -Math.PI / 2,
+        palette: pal,
+        requestedItem: randomItemId(),
+        itemsRemaining: 2 + Math.floor(Math.random() * 2),
+        mechanicMood: "neutral",
+        moodTimer: 0,
+        waitTimer: 0
+      };
+    }
+
+    function randomItemId() {
+      return WORKSHOP_ITEMS[Math.floor(Math.random() * WORKSHOP_ITEMS.length)].id;
+    }
+
+    function getItemMeta(itemId) {
+      return WORKSHOP_ITEMS.find((i) => i.id === itemId) || WORKSHOP_ITEMS[0];
+    }
+
+    /**
+     * ============================================================================
+     * 8. OIL SPILLS (ORGANIC BLACK LIQUID, AUTO-FADE & VANISH ON 1ST STEP)
+     * ============================================================================
+     */
+    function generateBlobShape(radius) {
+      const points = [];
+      const count = 11;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count;
+        const r = radius * (0.68 + Math.random() * 0.56);
+        points.push({
+          x: Math.cos(ang) * r,
+          y: Math.sin(ang) * (r * 0.85)
+        });
+      }
+      const droplets = [];
+      const dropCount = 3 + Math.floor(Math.random() * 4);
+      for (let d = 0; d < dropCount; d++) {
+        const dAng = Math.random() * Math.PI * 2;
+        const dDist = radius * (1.05 + Math.random() * 0.48);
+        droplets.push({
+          x: Math.cos(dAng) * dDist,
+          y: Math.sin(dAng) * dDist,
+          rx: 3 + Math.random() * 4.5,
+          ry: 2 + Math.random() * 3.5,
+          rot: Math.random() * Math.PI
+        });
+      }
+      return { points, droplets };
+    }
+
+    function spawnOilSpill() {
+      const ws = WORLD.workshop;
+      const minX = ws.x + 65;
+      const maxX = ws.x + ws.w - 65;
+      const minY = ws.y + 65;
+      const maxY = ws.y + ws.h - 140;
+
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const rx = minX + Math.random() * (maxX - minX);
+        const ry = minY + Math.random() * (maxY - minY);
+
+        let tooClose = false;
+        for (const s of WORLD.slots) {
+          if (Math.hypot(rx - s.x, ry - s.y) < 105 || Math.hypot(rx - s.mechX, ry - s.mechY) < 75) {
+            tooClose = true;
+          }
+        }
+        if (Math.hypot(rx - WORLD.hRudi.x, ry - WORLD.hRudi.y) < 85) tooClose = true;
+        for (const b of WORLD.boxes) {
+          if (Math.hypot(rx - b.x, ry - b.y) < 75) tooClose = true;
+        }
+        for (const o of gameState.oilSpills) {
+          if (Math.hypot(rx - o.x, ry - o.y) < 95) tooClose = true;
+        }
+
+        if (!tooClose) {
+          const radius = 25 + Math.random() * 10;
+          gameState.oilSpills.push({
+            id: "oil_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+            x: rx,
+            y: ry,
+            radius,
+            blob: generateBlobShape(radius),
+            life: 9 + Math.random() * 5, // Hilang sendiri setelah 9-14 detik
+            alpha: 0
+          });
+          break;
+        }
+      }
+    }
+
+    function updateOilSpills(dt) {
+      gameState.oilSpawnTimer -= dt;
+      if (gameState.oilSpawnTimer <= 0) {
+        gameState.oilSpawnTimer = 5.0 + Math.random() * 4.0;
+        if (gameState.oilSpills.length < 3) {
+          spawnOilSpill();
+        }
+      }
+
+      for (let i = gameState.oilSpills.length - 1; i >= 0; i--) {
+        const oil = gameState.oilSpills[i];
+        oil.life -= dt;
+        if (oil.life > 1.5 && oil.alpha < 1) {
+          oil.alpha = Math.min(1, oil.alpha + dt * 1.8);
+        } else if (oil.life <= 1.5) {
+          oil.alpha = Math.max(0, oil.life / 1.5);
+        }
+        if (oil.life <= 0) {
+          gameState.oilSpills.splice(i, 1);
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 9. SLOWER ROAD TRAFFIC & OPTIONAL BOTS
+     * ============================================================================
+     */
+    function initTraffic() {
+      gameState.trafficCars = [
+        { type: "car", x: 82, y: 180, vy: 105, color: "#f8fafc" },
+        { type: "moto", x: 115, y: 690, vy: 130, color: "#ef4444" },
+        { type: "car", x: 82, y: 1240, vy: 100, color: "#64748b" },
+        { type: "car", x: 196, y: 1480, vy: -110, color: "#eab308" },
+        { type: "moto", x: 170, y: 920, vy: -135, color: "#0284c7" },
+        { type: "car", x: 196, y: 360, vy: -105, color: "#10b981" }
+      ];
+    }
+
+    function createBotList() {
+      const botPresets = [
+        { id: "bot_1", nama: "Udin (BOT)", noHp: "0812-5101-1101", modelId: 2, x: 560, y: 860, score: 30, targetType: "box", boxIdx: 0 },
+        { id: "bot_2", nama: "Sari (BOT)", noHp: "0813-4802-2202", modelId: 9, x: 740, y: 880, score: 40, targetType: "box", boxIdx: 3 },
+        { id: "bot_3", nama: "Amat (BOT)", noHp: "0852-4903-3303", modelId: 4, x: 470, y: 740, score: 20, targetType: "box", boxIdx: 1 }
+      ];
+
+      return botPresets.map((b) => ({
+        ...b,
+        isBot: true,
+        dir: "down",
+        heldItem: null,
+        stunTimer: 0,
+        fallAngle: 0,
+        walkCycle: 0,
+        waitTimer: 1 + Math.random() * 2,
+        targetX: b.x,
+        targetY: b.y
+      }));
+    }
+
+    function configureBotsForSession() {
+      if (gameState.enableBots) {
+        gameState.otherPlayers = createBotList();
+      } else {
+        gameState.otherPlayers = [];
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 10. UI INITIALIZATION, 4-MIN TIMER & END-GAME TOP 1-10 RESULTS
+     * ============================================================================
+     */
+    function formatMMSS(totalSeconds) {
+      const sec = Math.max(0, Math.ceil(totalSeconds));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-950/95 border-emerald-400 text-emerald-100",
+        danger: "bg-rose-950/95 border-rose-400 text-rose-100",
+        warning: "bg-amber-950/95 border-amber-400 text-amber-100",
+        info: "bg-slate-900/95 border-sky-400 text-sky-100"
+      };
+      el.className = `px-3.5 py-1.5 rounded-full border shadow-xl text-xs font-extrabold backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-8px)";
+        setTimeout(() => el.remove(), 280);
+      }, 2200);
+    }
+
+    function renderAvatarGrid() {
+      const grid = document.getElementById("avatar-grid");
+      grid.innerHTML = "";
+      AVATAR_MODELS.forEach((model) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.modelId = model.id;
+        btn.className = "avatar-card flex flex-col items-center p-1.5 rounded-xl border transition-all bg-slate-950 border-slate-800 hover:border-slate-600";
+
+        const c = document.createElement("canvas");
+        c.width = 40;
+        c.height = 44;
+        c.className = "w-8 h-9";
+        drawCharacterSprite(c.getContext("2d"), 20, 27, model, "down", 0, null, 0);
+
+        const label = document.createElement("span");
+        label.className = "mt-0.5 text-[9px] font-bold text-slate-300 truncate w-full text-center";
+        label.textContent = "#" + model.id;
+
+        btn.appendChild(c);
+        btn.appendChild(label);
+
+        btn.addEventListener("click", () => {
+          AudioEngine.startMusic();
+          selectAvatarModel(model.id);
+        });
+        grid.appendChild(btn);
+      });
+      selectAvatarModel(1);
+    }
+
+    function selectAvatarModel(id) {
+      gameState.localPlayer.modelId = id;
+      const model = AVATAR_MODELS.find((m) => m.id === id) || AVATAR_MODELS[0];
+      document.getElementById("selected-avatar-name").textContent = `#${model.id} ${model.name}`;
+
+      document.querySelectorAll(".avatar-card").forEach((card) => {
+        const isSelected = Number(card.dataset.modelId) === id;
+        card.className = isSelected
+          ? "avatar-card flex flex-col items-center p-1.5 rounded-xl border-2 transition-all bg-amber-500/20 border-amber-400 scale-105 shadow-md"
+          : "avatar-card flex flex-col items-center p-1.5 rounded-xl border transition-all bg-slate-950 border-slate-800 hover:border-slate-600 opacity-85";
+      });
+    }
+
+    function updateHudPlayerInfo() {
+      const p = gameState.localPlayer;
+      const model = AVATAR_MODELS.find((m) => m.id === p.modelId) || AVATAR_MODELS[0];
+      document.getElementById("hud-player-name").textContent = p.nama;
+      document.getElementById("hud-player-score").textContent = p.score;
+
+      const heldEl = document.getElementById("hud-held-item");
+      if (p.heldItem) {
+        const meta = getItemMeta(p.heldItem);
+        heldEl.innerHTML = `<span class="text-amber-300 font-black">📦 ${meta.name}</span>`;
+      } else {
+        heldEl.innerHTML = `<span class="text-slate-400">Kosong</span>`;
+      }
+
+      const hudC = document.getElementById("hud-avatar-canvas");
+      const hCtx = hudC.getContext("2d");
+      hCtx.clearRect(0, 0, hudC.width, hudC.height);
+      drawCharacterSprite(hCtx, 18, 25, model, "down", 0, null, 0);
+
+      updateLeaderboardList();
+    }
+
+    function updateTimerHUD() {
+      const rem = gameState.localPlayer.remainingSeconds;
+      const formatted = formatMMSS(rem);
+      if (formatted === gameState.lastTimerDisplay) return;
+      gameState.lastTimerDisplay = formatted;
+
+      const timerEl = document.getElementById("hud-timer");
+      const boxEl = document.getElementById("hud-timer-box");
+      timerEl.textContent = formatted;
+
+      if (rem <= 20) {
+        timerEl.className = "font-mono font-black text-xs text-rose-400 animate-pulse leading-tight mt-0.5";
+        boxEl.className = "bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1 text-center shrink-0";
+      } else if (rem <= 60) {
+        timerEl.className = "font-mono font-black text-xs text-amber-400 leading-tight mt-0.5";
+        boxEl.className = "bg-amber-950/80 border border-amber-500/70 rounded-xl px-2 py-1 text-center shrink-0";
+      } else {
+        timerEl.className = "font-mono font-black text-xs text-emerald-300 leading-tight mt-0.5";
+        boxEl.className = "bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center shrink-0";
+      }
+    }
+
+    function buildMergedTop10List() {
+      const lp = gameState.localPlayer;
+      const mapByKey = new Map();
+
+      const stored = [
+        ...(gameState.top10Leaderboard || []),
+        ...GoogleSheetBridge.getLocalScoreRecords()
+      ];
+      stored.forEach((row) => {
+        const key = (row.no_hp || row.nama || "").trim();
+        if (!key) return;
+        const existing = mapByKey.get(key);
+        const rowScore = Number(row.skor || 0);
+        if (!existing || rowScore > existing.skor) {
+          mapByKey.set(key, {
+            nama: row.nama || "Player",
+            no_hp: row.no_hp || "-",
+            skor: rowScore,
+            isYou: row.no_hp === lp.noHp
+          });
+        }
+      });
+
+      gameState.otherPlayers.forEach((op) => {
+        const key = (op.noHp || op.nama || op.id).trim();
+        const existing = mapByKey.get(key);
+        const opScore = Number(op.score || 0);
+        if (!existing || opScore > existing.skor) {
+          mapByKey.set(key, {
+            nama: op.nama,
+            no_hp: op.noHp || "Online",
+            skor: opScore,
+            isYou: false
+          });
+        }
+      });
+
+      const myKey = (lp.noHp || lp.nama).trim();
+      const prevMine = mapByKey.get(myKey);
+      mapByKey.set(myKey, {
+        nama: lp.nama,
+        no_hp: lp.noHp,
+        skor: Math.max(lp.score, prevMine ? prevMine.skor : 0),
+        currentRunScore: lp.score,
+        isYou: true
+      });
+
+      return Array.from(mapByKey.values()).sort((a, b) => b.skor - a.skor);
+    }
+
+    function updateLeaderboardList() {
+      const listEl = document.getElementById("hud-leaderboard-list");
+      const all = buildMergedTop10List();
+      const top10 = all.slice(0, 10);
+
+      document.getElementById("hud-player-count").textContent = `${Math.min(MAX_PLAYERS, 1 + gameState.otherPlayers.length)}/${MAX_PLAYERS}`;
+
+      listEl.innerHTML = top10
+        .map((p, idx) => {
+          const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+          return `
+            <li class="flex items-center justify-between px-2.5 py-1.5 rounded-lg ${p.isYou ? "bg-amber-500/20 border border-amber-400/50 text-amber-200 font-extrabold" : "bg-slate-900/90 text-slate-300"}">
+              <div class="flex items-center gap-1.5 truncate">
+                <span>${medal}</span>
+                <span class="truncate">${escapeHtml(p.nama)} ${p.isYou ? "(Kamu)" : ""}</span>
+              </div>
+              <span class="font-mono font-black text-emerald-400">${p.skor} pt</span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function finishPlayerSession(reason = "timeout") {
+      if (gameState.ended) return;
+      gameState.ended = true;
+      gameState.started = false;
+
+      if (reason === "timeout") {
+        AudioEngine.timeUp();
+      }
+
+      const lp = gameState.localPlayer;
+      GoogleSheetBridge.saveLocalScoreRecord({
+        nama: lp.nama,
+        no_hp: lp.noHp,
+        skor: lp.score,
+        model_id: lp.modelId
+      });
+
+      FirebaseBridge.removePlayer(lp.id);
+
+      document.getElementById("hud-top").classList.add("hidden");
+      document.getElementById("hud-controls").classList.add("hidden");
+      document.getElementById("hud-leaderboard-drawer").classList.add("hidden");
+
+      const badge = document.getElementById("result-reason-badge");
+      badge.textContent = reason === "timeout"
+        ? "⏰ WAKTU 4 MENIT HABIS!"
+        : "🏁 PEMAIN KELUAR / SELESAI";
+
+      document.getElementById("result-player-name").textContent = lp.nama;
+      document.getElementById("result-player-hp").textContent = lp.noHp;
+      document.getElementById("result-player-score").textContent = lp.score;
+
+      const syncStatusEl = document.getElementById("result-sync-status");
+      syncStatusEl.textContent = "💾 Raihan poin berhasil disimpan!";
+
+      renderResultTop10();
+      document.getElementById("result-modal").classList.remove("hidden");
+
+      const res = await GoogleSheetBridge.callBackend("finishSession", {
+        player: {
+          id: lp.id,
+          nama: lp.nama,
+          no_hp: lp.noHp,
+          model_id: lp.modelId,
+          skor: lp.score
+        }
+      });
+
+      if (res && res.ok && Array.isArray(res.leaderboard)) {
+        gameState.top10Leaderboard = res.leaderboard;
+        renderResultTop10();
+      }
+    }
+
+    function renderResultTop10() {
+      const all = buildMergedTop10List();
+      const myIndex = all.findIndex((item) => item.isYou);
+      const myRank = myIndex >= 0 ? myIndex + 1 : 1;
+
+      document.getElementById("result-player-rank").textContent = `Peringkat #${myRank}`;
+
+      const top10 = all.slice(0, 10);
+      const listContainer = document.getElementById("result-top10-list");
+      listContainer.innerHTML = top10
+        .map((row, idx) => {
+          const rankNum = idx + 1;
+          const medal = rankNum === 1 ? "🥇" : rankNum === 2 ? "🥈" : rankNum === 3 ? "🥉" : `#${rankNum}`;
+          const maskedHp = row.no_hp && row.no_hp.length > 6
+            ? row.no_hp.slice(0, 4) + "****" + row.no_hp.slice(-3)
+            : (row.no_hp || "-");
+
+          return `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${
+              row.isYou
+                ? "bg-amber-500/20 border-amber-400 text-amber-100 shadow"
+                : "bg-slate-950/80 border-slate-800/90 text-slate-200"
+            }">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 text-center font-black text-xs shrink-0">${medal}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold truncate">
+                    ${escapeHtml(row.nama)} ${row.isYou ? '<span class="text-amber-300">(Kamu)</span>' : ""}
+                  </div>
+                  <div class="text-[10px] font-mono text-slate-400">${escapeHtml(row.isYou ? row.no_hp : maskedHp)}</div>
+                </div>
+              </div>
+              <div class="font-mono font-black text-sm text-emerald-400 shrink-0 ml-2">
+                ${row.skor} <span class="text-[10px] font-sans text-slate-400">pt</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * ============================================================================
+     * 11. CONTROLS: LEFT VIRTUAL ANALOG + RIGHT BUTTONS "A" & "B" + KEYBOARD
+     * ============================================================================
+     */
+    const inputState = {
+      joyActive: false,
+      joyId: null,
+      joyDx: 0,
+      joyDy: 0,
+      keys: {}
+    };
+
+    function setupControls() {
+      const zone = document.getElementById("joystick-zone");
+      const knob = document.getElementById("joystick-knob");
+      const maxRadius = 38;
+
+      function updateJoyFromPoint(clientX, clientY) {
+        const rect = zone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        let dx = clientX - centerX;
+        let dy = clientY - centerY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        inputState.joyDx = dx / maxRadius;
+        inputState.joyDy = dy / maxRadius;
+      }
+
+      function resetJoy() {
+        inputState.joyActive = false;
+        inputState.joyId = null;
+        inputState.joyDx = 0;
+        inputState.joyDy = 0;
+        knob.style.transform = "translate(0px, 0px)";
+      }
+
+      zone.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioEngine.startMusic();
+        const t = e.changedTouches[0];
+        inputState.joyActive = true;
+        inputState.joyId = t.identifier;
+        updateJoyFromPoint(t.clientX, t.clientY);
+      }, { passive: false });
+
+      zone.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === inputState.joyId) {
+            updateJoyFromPoint(t.clientX, t.clientY);
+          }
+        }
+      }, { passive: false });
+
+      zone.addEventListener("touchend", (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === inputState.joyId) resetJoy();
+        }
+      });
+      zone.addEventListener("touchcancel", resetJoy);
+
+      zone.addEventListener("mousedown", (e) => {
+        AudioEngine.startMusic();
+        inputState.joyActive = true;
+        updateJoyFromPoint(e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (inputState.joyActive && inputState.joyId === null) {
+          updateJoyFromPoint(e.clientX, e.clientY);
+        }
+      });
+      window.addEventListener("mouseup", () => {
+        if (inputState.joyActive && inputState.joyId === null) resetJoy();
+      });
+
+      const btnA = document.getElementById("btn-action-a");
+      btnA.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioEngine.startMusic();
+        triggerActionButtonA();
+      }, { passive: false });
+      btnA.addEventListener("click", () => {
+        AudioEngine.startMusic();
+        triggerActionButtonA();
+      });
+
+      const btnB = document.getElementById("btn-action-b");
+      btnB.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        AudioEngine.startMusic();
+        triggerActionButtonB();
+      }, { passive: false });
+      btnB.addEventListener("click", () => {
+        AudioEngine.startMusic();
+        triggerActionButtonB();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        inputState.keys[e.key.toLowerCase()] = true;
+        if ((e.key === " " || e.key.toLowerCase() === "e" || e.key === "Enter") && gameState.started && !gameState.ended) {
+          e.preventDefault();
+          triggerActionButtonA();
+        }
+        if ((e.key.toLowerCase() === "f" || e.key === "Shift") && gameState.started && !gameState.ended) {
+          e.preventDefault();
+          triggerActionButtonB();
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        inputState.keys[e.key.toLowerCase()] = false;
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 12. ACTION BUTTONS LOGIC ("A": PICKUP / DROP / DELIVER | "B": PUSH PLAYER)
+     * ============================================================================
+     */
+    function triggerActionButtonA() {
+      const p = gameState.localPlayer;
+      if (!gameState.started || gameState.ended) return;
+
+      if (p.stunTimer > 0) {
+        showToast("Kamu sedang terjatuh! Tunggu sebentar...", "warning");
+        return;
+      }
+
+      const target = gameState.nearbyTarget;
+
+      // 1. Near H. Rudi's item box -> Pick up or swap item
+      if (target && target.type === "box") {
+        const meta = getItemMeta(target.itemId);
+        p.heldItem = target.itemId;
+        AudioEngine.pickup();
+        spawnParticles(p.x, p.y - 20, meta.color, 10);
+        showToast(`Mengambil ${meta.name} dari H. Rudi`, "info");
+        updateHudPlayerInfo();
+        syncToFirebaseNow();
+        return;
+      }
+
+      // 2. Near Mechanic Reddiy or Syifa -> Deliver held item
+      if (target && target.type === "mechanic") {
+        const car = gameState.serviceCars.find((c) => c.slotId === target.slotId);
+        const slotMeta = WORLD.slots[target.slotId - 1];
+        if (!car || car.phase !== "repairing") {
+          showToast(`${slotMeta.mechanicName} belum siap menerima barang.`, "warning");
+          return;
+        }
+        if (!p.heldItem) {
+          const reqMeta = getItemMeta(car.requestedItem);
+          showToast(`${slotMeta.mechanicName} minta ambilkan: ${reqMeta.name}!`, "warning");
+          return;
+        }
+
+        const delivered = p.heldItem;
+        const deliveredMeta = getItemMeta(delivered);
+        p.heldItem = null;
+
+        if (delivered === car.requestedItem) {
+          p.score += 10;
+          car.mechanicMood = "happy";
+          car.moodTimer = 1.6;
+          car.itemsRemaining -= 1;
+
+          AudioEngine.success();
+          spawnParticles(car.x, car.y - 25, "#10b981", 22);
+          addFloatingText(p.x, p.y - 36, "+10 POIN!", "#34d399");
+          showToast(`Cocok! ${slotMeta.mechanicName} senang (+10 Poin)`, "success");
+
+          GoogleSheetBridge.saveLocalScoreRecord({
+            nama: p.nama,
+            no_hp: p.noHp,
+            skor: p.score,
+            model_id: p.modelId
+          });
+
+          if (car.itemsRemaining <= 0) {
+            car.phase = "leaving";
+            car.waitTimer = 0.5;
+            AudioEngine.carDone();
+            showToast(`Mobil di slot ${slotMeta.mechanicName} selesai & berangkat!`, "success");
+          } else {
+            let nextItem = randomItemId();
+            if (nextItem === delivered) {
+              nextItem = WORKSHOP_ITEMS[(WORKSHOP_ITEMS.findIndex((i) => i.id === delivered) + 1) % WORKSHOP_ITEMS.length].id;
+            }
+            car.requestedItem = nextItem;
+          }
+
+          gameState.lastLocalSlotMutationAt = Date.now();
+          FirebaseBridge.publishWorkshopSlots(gameState.serviceCars);
+          updateHudPlayerInfo();
+          syncToFirebaseNow();
+          syncToGoogleSheetNow(true, deliveredMeta.name);
+        } else {
+          car.mechanicMood = "angry";
+          car.moodTimer = 2.4;
+          AudioEngine.angryThrow();
+
+          const throwAngle = Math.atan2(p.y - slotMeta.mechY, p.x - slotMeta.mechX) + (Math.random() - 0.5) * 0.6;
+          gameState.thrownItems.push({
+            itemId: delivered,
+            x: slotMeta.mechX,
+            y: slotMeta.mechY - 12,
+            vx: Math.cos(throwAngle) * 210,
+            vy: Math.sin(throwAngle) * 210 - 95,
+            gravity: 480,
+            z: 20,
+            vz: 150,
+            rotation: 0,
+            life: 1.5
+          });
+
+          spawnParticles(slotMeta.mechX, slotMeta.mechY - 20, "#ef4444", 18);
+          addFloatingText(slotMeta.mechX, slotMeta.mechY - 45, "SALAH BARANG! 😡", "#f87171");
+          showToast(`Salah! ${slotMeta.mechanicName} marah melempar ${deliveredMeta.name}!`, "danger");
+          updateHudPlayerInfo();
+          syncToFirebaseNow();
+        }
+        return;
+      }
+
+      // 3. In open area -> Drop currently held item
+      if (p.heldItem) {
+        const droppedMeta = getItemMeta(p.heldItem);
+        p.heldItem = null;
+        AudioEngine.push();
+        spawnParticles(p.x, p.y - 10, "#94a3b8", 10);
+        addFloatingText(p.x, p.y - 28, `Lepas ${droppedMeta.name}`, "#cbd5e1");
+        showToast(`Kamu melepas ${droppedMeta.name}`, "info");
+        updateHudPlayerInfo();
+        syncToFirebaseNow();
+        return;
+      }
+
+      showToast("Dekati Box H. Rudi untuk mengambil barang.", "info");
+    }
+
+    function triggerActionButtonB() {
+      const p = gameState.localPlayer;
+      if (!gameState.started || gameState.ended) return;
+
+      if (p.stunTimer > 0) {
+        showToast("Kamu sedang terjatuh!", "warning");
+        return;
+      }
+
+      const targetPlayer = gameState.nearbyPushPlayer;
+      if (!targetPlayer) {
+        AudioEngine.push();
+        addFloatingText(p.x, p.y - 26, "Hup!", "#94a3b8");
+        return;
+      }
+
+      const angle = Math.atan2(targetPlayer.y - p.y, targetPlayer.x - p.x);
+      const pushDx = Math.cos(angle) * 28;
+      const pushDy = Math.sin(angle) * 28;
+      targetPlayer.x += pushDx;
+      targetPlayer.y += pushDy;
+      resolveEntityObstacles(targetPlayer, 15);
+      targetPlayer.stunTimer = 2.0;
+      targetPlayer.fallAngle = Math.cos(angle) >= 0 ? 1.35 : -1.35;
+      targetPlayer.heldItem = null;
+
+      if (!targetPlayer.isBot) {
+        FirebaseBridge.sendPushEvent(targetPlayer.id, p.nama, pushDx, pushDy);
+      }
+
+      AudioEngine.push();
+      spawnParticles(targetPlayer.x, targetPlayer.y, "#f43f5e", 18);
+      addFloatingText(targetPlayer.x, targetPlayer.y - 34, "TERDORONG! 💥", "#fb7185");
+      showToast(`Kamu mendorong ${targetPlayer.nama} hingga terjatuh!`, "warning");
+    }
+
+    /**
+     * ============================================================================
+     * 13. GAME SIMULATION & UPDATE LOOP (SLOWER PACE + SOLID OBSTACLE COLLISIONS)
+     * ============================================================================
+     */
+    function updateGame(dt) {
+      if (!gameState.started || gameState.ended) return;
+
+      const p = gameState.localPlayer;
+
+      // Update 4-Minute Player Countdown
+      p.remainingSeconds -= dt;
+      updateTimerHUD();
+      if (p.remainingSeconds <= 0) {
+        p.remainingSeconds = 0;
+        finishPlayerSession("timeout");
+        return;
+      }
+
+      // 1. Update Local Player Movement (Slower, smoother speed: 135 px/s)
+      if (p.stunTimer > 0) {
+        p.stunTimer -= dt;
+        if (p.stunTimer <= 0) {
+          p.stunTimer = 0;
+          p.fallAngle = 0;
+        }
+      } else {
+        let moveX = inputState.joyDx;
+        let moveY = inputState.joyDy;
+
+        if (inputState.keys["w"] || inputState.keys["arrowup"]) moveY -= 1;
+        if (inputState.keys["s"] || inputState.keys["arrowdown"]) moveY += 1;
+        if (inputState.keys["a"] || inputState.keys["arrowleft"]) moveX -= 1;
+        if (inputState.keys["d"] || inputState.keys["arrowright"]) moveX += 1;
+
+        const mag = Math.hypot(moveX, moveY);
+        if (mag > 0.08) {
+          const normX = moveX / Math.max(1, mag);
+          const normY = moveY / Math.max(1, mag);
+          const speed = 135;
+          p.x += normX * speed * dt;
+          p.y += normY * speed * dt;
+          p.walkCycle += dt * 7.5;
+
+          if (Math.abs(normX) > Math.abs(normY)) {
+            p.dir = normX > 0 ? "right" : "left";
+          } else {
+            p.dir = normY > 0 ? "down" : "up";
+          }
+        } else {
+          p.walkCycle = 0;
+        }
+      }
+
+      // Enforce solid obstacle collisions (players cannot pass through/step on cars or buildings)
+      resolveEntityObstacles(p, 15);
+
+      // 2. Update Oil Spills & Slip Check (Spill vanishes immediately after 1st step!)
+      updateOilSpills(dt);
+      if (p.stunTimer <= 0) {
+        for (let i = gameState.oilSpills.length - 1; i >= 0; i--) {
+          const oil = gameState.oilSpills[i];
+          if (oil.alpha > 0.4 && Math.hypot(p.x - oil.x, p.y - oil.y) < oil.radius * 0.78) {
+            gameState.oilSpills.splice(i, 1);
+            triggerPlayerFall(p, "Terpeleset Tumpahan Oli! (Oli hilang) 🛢️💦", "oil");
+            break;
+          }
+        }
+      }
+
+      // 3. Update Road Traffic & Collision (Slower traffic + solid push-out)
+      for (const tc of gameState.trafficCars) {
+        tc.y += tc.vy * dt;
+        if (tc.vy > 0 && tc.y > WORLD_HEIGHT + 90) tc.y = -90;
+        if (tc.vy < 0 && tc.y < -90) tc.y = WORLD_HEIGHT + 90;
+
+        const hitW = tc.type === "car" ? 36 : 22;
+        const hitH = tc.type === "car" ? 56 : 34;
+        if (Math.abs(p.x - tc.x) < hitW && Math.abs(p.y - tc.y) < hitH) {
+          resolveEntityObstacles(p, 15);
+          if (p.stunTimer <= 0) {
+            triggerPlayerFall(p, "Tertabrak Kendaraan! 🚗💥", "crash");
+          }
+        }
+      }
+
+      // 4. Update 2 Workshop Service Cars (Slower enter/exit + solid car body)
+      for (const sc of gameState.serviceCars) {
+        const slot = WORLD.slots[sc.slotId - 1];
+        if (sc.moodTimer > 0) {
+          sc.moodTimer -= dt;
+          if (sc.moodTimer <= 0) sc.mechanicMood = "neutral";
+        }
+
+        if (sc.phase === "entering") {
+          const targetEntryX = 350;
+          const targetEntryY = slot.y + 70;
+          if (sc.x < targetEntryX) {
+            sc.y += (targetEntryY - sc.y) * Math.min(1, dt * 2.2);
+            sc.x += 85 * dt;
+            sc.angle = 0;
+          } else {
+            const dx = slot.x - sc.x;
+            const dy = slot.y - sc.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 6) {
+              sc.x += (dx / dist) * 95 * dt;
+              sc.y += (dy / dist) * 95 * dt;
+              sc.angle = Math.atan2(dy, dx);
+            } else {
+              sc.x = slot.x;
+              sc.y = slot.y;
+              sc.angle = -Math.PI / 2;
+              sc.phase = "repairing";
+            }
+          }
+          if (Math.hypot(p.x - sc.x, p.y - sc.y) < 52) {
+            resolveEntityObstacles(p, 15);
+            if (p.stunTimer <= 0) {
+              triggerPlayerFall(p, "Terserempet Mobil Masuk Bengkel!", "crash");
+            }
+          }
+        } else if (sc.phase === "leaving") {
+          if (sc.waitTimer > 0) {
+            sc.waitTimer -= dt;
+          } else {
+            const exitGateX = 290;
+            const exitGateY = slot.y + 95;
+            if (sc.x > exitGateX) {
+              const dx = exitGateX - sc.x;
+              const dy = exitGateY - sc.y;
+              const dist = Math.hypot(dx, dy);
+              sc.x += (dx / dist) * 105 * dt;
+              sc.y += (dy / dist) * 105 * dt;
+              sc.angle = Math.atan2(dy, dx);
+            } else {
+              sc.x += (196 - sc.x) * Math.min(1, dt * 3);
+              sc.y -= 145 * dt;
+              sc.angle = -Math.PI / 2;
+              if (sc.y < -120) {
+                Object.assign(sc, createServiceCarState(sc.slotId));
+                gameState.lastLocalSlotMutationAt = Date.now();
+                FirebaseBridge.publishWorkshopSlots(gameState.serviceCars);
+              }
+            }
+            if (Math.hypot(p.x - sc.x, p.y - sc.y) < 52) {
+              resolveEntityObstacles(p, 15);
+              if (p.stunTimer <= 0) {
+                triggerPlayerFall(p, "Tertabrak Mobil Keluar Bengkel!", "crash");
+              }
+            }
+          }
+        }
+      }
+
+      updateSlotHudBadges();
+
+      // 5. Update Other Players (Real Firebase Players + Optional Bots)
+      for (const op of gameState.otherPlayers) {
+        if (op.stunTimer > 0) {
+          op.stunTimer -= dt;
+          if (op.stunTimer <= 0) {
+            op.stunTimer = 0;
+            op.fallAngle = 0;
+          }
+          continue;
+        }
+
+        if (!op.isBot) {
+          const dx = (op.targetX ?? op.x) - op.x;
+          const dy = (op.targetY ?? op.y) - op.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 2) {
+            op.x += dx * Math.min(1, dt * 7);
+            op.y += dy * Math.min(1, dt * 7);
+            op.walkCycle += dt * 7.5;
+          } else {
+            op.walkCycle = 0;
+          }
+          continue;
+        }
+
+        // Bot oil check (also removes oil spill on 1st step)
+        for (let i = gameState.oilSpills.length - 1; i >= 0; i--) {
+          const oil = gameState.oilSpills[i];
+          if (oil.alpha > 0.45 && Math.hypot(op.x - oil.x, op.y - oil.y) < oil.radius * 0.72) {
+            gameState.oilSpills.splice(i, 1);
+            spawnParticles(oil.x, oil.y, "#1e293b", 12);
+            op.stunTimer = 2.0;
+            op.fallAngle = 1.3;
+            op.heldItem = null;
+            break;
+          }
+        }
+        if (op.stunTimer > 0) continue;
+
+        if (op.waitTimer > 0) {
+          op.waitTimer -= dt;
+          op.walkCycle = 0;
+          continue;
+        }
+
+        let tx = op.x;
+        let ty = op.y;
+        if (op.targetType === "box") {
+          const box = WORLD.boxes[op.boxIdx % WORLD.boxes.length];
+          tx = box.x;
+          ty = box.y - 38;
+        } else {
+          const slot = WORLD.slots[op.slotIdx % WORLD.slots.length];
+          tx = slot.mechX - 36;
+          ty = slot.mechY + 12;
+        }
+
+        const dx = tx - op.x;
+        const dy = ty - op.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) {
+          op.x += (dx / dist) * 95 * dt;
+          op.y += (dy / dist) * 95 * dt;
+          resolveEntityObstacles(op, 15);
+          op.walkCycle += dt * 6.5;
+          op.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        } else {
+          op.walkCycle = 0;
+          if (op.targetType === "box") {
+            const box = WORLD.boxes[op.boxIdx % WORLD.boxes.length];
+            op.heldItem = box.itemId;
+            op.targetType = "slot";
+            op.slotIdx = Math.floor(Math.random() * 2);
+            op.waitTimer = 0.8 + Math.random() * 0.9;
+          } else {
+            const car = gameState.serviceCars[op.slotIdx % gameState.serviceCars.length];
+            if (car && car.phase === "repairing" && op.heldItem === car.requestedItem) {
+              op.score += 10;
+              car.requestedItem = randomItemId();
+              addFloatingText(op.x, op.y - 30, `${op.nama} +10`, "#38bdf8");
+              updateLeaderboardList();
+            }
+            op.heldItem = null;
+            op.targetType = "box";
+            op.boxIdx = Math.floor(Math.random() * WORLD.boxes.length);
+            op.waitTimer = 1.2 + Math.random() * 1.5;
+          }
+        }
+      }
+
+      // 6. Contextual Action Buttons A & B Detection
+      updateActionContexts();
+
+      // 7. Update Effects
+      updateEffects(dt);
+
+      // 8. Camera Follow (Centered for Portrait Viewport)
+      const canvas = document.getElementById("gameCanvas");
+      if (gameState.cameraMode === "follow") {
+        const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, p.x - canvas.width / 2));
+        const targetCamY = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, p.y - canvas.height * 0.48));
+        gameState.camera.x += (targetCamX - gameState.camera.x) * Math.min(1, dt * 6);
+        gameState.camera.y += (targetCamY - gameState.camera.y) * Math.min(1, dt * 6);
+      } else {
+        const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, 560 - canvas.width / 2));
+        const targetCamY = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, 780 - canvas.height * 0.48));
+        gameState.camera.x += (targetCamX - gameState.camera.x) * Math.min(1, dt * 5);
+        gameState.camera.y += (targetCamY - gameState.camera.y) * Math.min(1, dt * 5);
+      }
+
+      // 9. Fast Firebase Multiplayer Sync (every 400ms) + Google Sheet Sync (every 5s)
+      const now = Date.now();
+      if (now - gameState.lastFirebaseSyncAt > 400) {
+        gameState.lastFirebaseSyncAt = now;
+        syncToFirebaseNow();
+      }
+      if (now - gameState.lastSheetSyncAt > 5000) {
+        gameState.lastSheetSyncAt = now;
+        syncToGoogleSheetNow(false, "");
+      }
+    }
+
+    function triggerPlayerFall(player, message, kind) {
+      player.stunTimer = 2.0;
+      player.fallAngle = (Math.random() > 0.5 ? 1 : -1) * 1.38;
+      if (player.heldItem) {
+        player.heldItem = null;
+        updateHudPlayerInfo();
+      }
+      if (kind === "oil") {
+        AudioEngine.slipOil();
+        spawnParticles(player.x, player.y, "#1e293b", 18);
+      } else if (kind === "push") {
+        AudioEngine.push();
+        spawnParticles(player.x, player.y, "#f43f5e", 18);
+      } else {
+        AudioEngine.crash();
+        spawnParticles(player.x, player.y, "#f59e0b", 20);
+      }
+      addFloatingText(player.x, player.y - 34, "JATUH! 💫", "#fbbf24");
+      showToast(message, "danger");
+    }
+
+    function updateActionContexts() {
+      const p = gameState.localPlayer;
+      let nearest = null;
+      let minDist = 68;
+
+      for (const box of WORLD.boxes) {
+        const d = Math.hypot(p.x - box.x, p.y - box.y);
+        if (d < minDist) {
+          minDist = d;
+          nearest = { type: "box", itemId: box.itemId, x: box.x, y: box.y };
+        }
+      }
+
+      for (const slot of WORLD.slots) {
+        const d = Math.hypot(p.x - slot.mechX, p.y - slot.mechY);
+        if (d < 74 && d < minDist + 10) {
+          minDist = d;
+          nearest = { type: "mechanic", slotId: slot.id, x: slot.mechX, y: slot.mechY };
+        }
+      }
+
+      gameState.nearbyTarget = nearest;
+
+      const btnA = document.getElementById("btn-action-a");
+      const labelA = document.getElementById("btn-action-label");
+      if (nearest && nearest.type === "box") {
+        const meta = getItemMeta(nearest.itemId);
+        labelA.textContent = meta.short;
+        btnA.classList.add("btn-action-pulse");
+      } else if (nearest && nearest.type === "mechanic") {
+        labelA.textContent = p.heldItem ? "SERAH" : "CEK";
+        btnA.classList.toggle("btn-action-pulse", Boolean(p.heldItem));
+      } else if (p.heldItem) {
+        labelA.textContent = "LEPAS";
+        btnA.classList.remove("btn-action-pulse");
+      } else {
+        labelA.textContent = "AMBIL";
+        btnA.classList.remove("btn-action-pulse");
+      }
+
+      let nearestPlayer = null;
+      let minPlayerDist = 64;
+      for (const op of gameState.otherPlayers) {
+        if (op.stunTimer > 0) continue;
+        const d = Math.hypot(p.x - op.x, p.y - op.y);
+        if (d < minPlayerDist) {
+          minPlayerDist = d;
+          nearestPlayer = op;
+        }
+      }
+      gameState.nearbyPushPlayer = nearestPlayer;
+
+      const btnB = document.getElementById("btn-action-b");
+      const labelB = document.getElementById("btn-action-b-label");
+      if (nearestPlayer) {
+        labelB.textContent = nearestPlayer.nama.replace(" (BOT)", "").slice(0, 7);
+        btnB.classList.add("scale-105");
+      } else {
+        labelB.textContent = "DORONG";
+        btnB.classList.remove("scale-105");
+      }
+    }
+
+    function updateSlotHudBadges() {
+      gameState.serviceCars.forEach((car, idx) => {
+        const el = document.getElementById(idx === 0 ? "hud-slot1-status" : "hud-slot2-status");
+        if (!el) return;
+        if (car.phase === "repairing") {
+          const meta = getItemMeta(car.requestedItem);
+          el.innerHTML = `<span class="text-amber-300 font-black">${meta.name}</span> (${car.itemsRemaining})`;
+        } else if (car.phase === "entering") {
+          el.textContent = "Masuk...";
+        } else {
+          el.textContent = "Keluar...";
+        }
+      });
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 35 + Math.random() * 110;
+        gameState.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 30,
+          color,
+          size: 3 + Math.random() * 4,
+          life: 0.45 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color) {
+      gameState.floatingTexts.push({ x, y, text, color, life: 1.25 });
+    }
+
+    function updateEffects(dt) {
+      for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const pt = gameState.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) gameState.particles.splice(i, 1);
+      }
+
+      for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = gameState.floatingTexts[i];
+        ft.y -= 30 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+      }
+
+      for (let i = gameState.thrownItems.length - 1; i >= 0; i--) {
+        const ti = gameState.thrownItems[i];
+        ti.x += ti.vx * dt;
+        ti.y += ti.vy * dt;
+        ti.z += ti.vz * dt;
+        ti.vz -= ti.gravity * dt;
+        if (ti.z < 0) {
+          ti.z = 0;
+          ti.vz = Math.abs(ti.vz) * 0.42;
+          ti.vx *= 0.65;
+          ti.vy *= 0.65;
+        }
+        ti.rotation += 9 * dt;
+        ti.life -= dt;
+        if (ti.life <= 0) gameState.thrownItems.splice(i, 1);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 14. SEMI-REALISTIC 2D CANVAS RENDERING
+     * ============================================================================
+     */
+    function renderGame() {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(-Math.floor(gameState.camera.x), -Math.floor(gameState.camera.y));
+
+      drawWorldEnvironment(ctx);
+      drawOilSpills(ctx);
+      drawWorkshopStations(ctx);
+      drawHRudiAndBoxes(ctx);
+
+      const entities = [];
+
+      gameState.serviceCars.forEach((sc) => {
+        entities.push({ sortY: sc.y, draw: () => drawCarSprite(ctx, sc.x, sc.y, sc.angle, sc.palette, sc.phase === "repairing") });
+      });
+
+      gameState.trafficCars.forEach((tc) => {
+        entities.push({
+          sortY: tc.y,
+          draw: () => {
+            if (tc.type === "car") {
+              drawCarSprite(ctx, tc.x, tc.y, tc.vy > 0 ? Math.PI / 2 : -Math.PI / 2, {
+                body: tc.color,
+                roof: tc.color,
+                accent: "#94a3b8"
+              }, false);
+            } else {
+              drawMotorcycleSprite(ctx, tc.x, tc.y, tc.vy > 0, tc.color);
+            }
+          }
+        });
+      });
+
+      WORLD.slots.forEach((slot) => {
+        const car = gameState.serviceCars.find((c) => c.slotId === slot.id);
+        entities.push({
+          sortY: slot.mechY,
+          draw: () => drawMechanicNPC(ctx, slot, car)
+        });
+      });
+
+      gameState.otherPlayers.forEach((op) => {
+        const model = AVATAR_MODELS.find((m) => m.id === op.modelId) || AVATAR_MODELS[0];
+        entities.push({
+          sortY: op.y,
+          draw: () => drawPlayerEntity(ctx, op, model, false)
+        });
+      });
+
+      if (gameState.started) {
+        const lp = gameState.localPlayer;
+        const model = AVATAR_MODELS.find((m) => m.id === lp.modelId) || AVATAR_MODELS[0];
+        entities.push({
+          sortY: lp.y,
+          draw: () => drawPlayerEntity(ctx, lp, model, true)
+        });
+      }
+
+      entities.sort((a, b) => a.sortY - b.sortY);
+      entities.forEach((ent) => ent.draw());
+
+      gameState.thrownItems.forEach((ti) => {
+        ctx.save();
+        ctx.translate(ti.x, ti.y - ti.z);
+        ctx.rotate(ti.rotation);
+        drawItemIcon(ctx, ti.itemId, 0, 0, 1.15);
+        ctx.restore();
+      });
+
+      gameState.particles.forEach((pt) => {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      gameState.floatingTexts.forEach((ft) => {
+        ctx.font = "900 14px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(2, 6, 23, 0.9)";
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+
+      ctx.restore();
+    }
+
+    function drawWorldEnvironment(ctx) {
+      const grassGrad = ctx.createLinearGradient(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      grassGrad.addColorStop(0, "#4d8b31");
+      grassGrad.addColorStop(1, "#3b6e22");
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+      const courtGrad = ctx.createLinearGradient(295, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      courtGrad.addColorStop(0, "#cbd5e1");
+      courtGrad.addColorStop(0.5, "#94a3b8");
+      courtGrad.addColorStop(1, "#7c8b9e");
+      ctx.fillStyle = courtGrad;
+      ctx.fillRect(295, 16, WORLD_WIDTH - 315, WORLD_HEIGHT - 32);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(WORLD.sidewalk.x, 0, WORLD.sidewalk.w, WORLD_HEIGHT);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1;
+      for (let y = 0; y < WORLD_HEIGHT; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(WORLD.sidewalk.x, y);
+        ctx.lineTo(WORLD.sidewalk.x + WORLD.sidewalk.w, y);
+        ctx.stroke();
+      }
+
+      const roadGrad = ctx.createLinearGradient(WORLD.road.x, 0, WORLD.road.x + WORLD.road.w, 0);
+      roadGrad.addColorStop(0, "#27303f");
+      roadGrad.addColorStop(0.5, "#374151");
+      roadGrad.addColorStop(1, "#1f2937");
+      ctx.fillStyle = roadGrad;
+      ctx.fillRect(WORLD.road.x, 0, WORLD.road.w, WORLD_HEIGHT);
+
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(WORLD.road.x + 8, 0);
+      ctx.lineTo(WORLD.road.x + 8, WORLD_HEIGHT);
+      ctx.moveTo(WORLD.road.x + WORLD.road.w - 8, 0);
+      ctx.lineTo(WORLD.road.x + WORLD.road.w - 8, WORLD_HEIGHT);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([28, 24]);
+      ctx.beginPath();
+      ctx.moveTo(WORLD.road.x + WORLD.road.w / 2, 0);
+      ctx.lineTo(WORLD.road.x + WORLD.road.w / 2, WORLD_HEIGHT);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(236, 980, 6, 46);
+      ctx.fillStyle = "#065f46";
+      ctx.strokeStyle = "#ecfdf5";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(142, 954, 150, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("BERKAT MOTOR ➔", 217, 968);
+      ctx.font = "600 7px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = "#a7f3d0";
+      ctx.fillText("Jl. Jendral Sudriman Tibung Raya", 217, 980);
+
+      drawLanggarWithMosqueDome(ctx);
+
+      const ws = WORLD.workshop;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.beginPath();
+      ctx.roundRect(ws.x + 8, ws.y + 10, ws.w, ws.h, 14);
+      ctx.fill();
+
+      const floorGrad = ctx.createLinearGradient(ws.x, ws.y, ws.x + ws.w, ws.y + ws.h);
+      floorGrad.addColorStop(0, "#94a3b8");
+      floorGrad.addColorStop(0.5, "#7e8d9f");
+      floorGrad.addColorStop(1, "#64748b");
+      ctx.fillStyle = floorGrad;
+      ctx.beginPath();
+      ctx.roundRect(ws.x, ws.y, ws.w, ws.h, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.25)";
+      ctx.lineWidth = 1;
+      for (let gx = ws.x + 48; gx < ws.x + ws.w; gx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(gx, ws.y);
+        ctx.lineTo(gx, ws.y + ws.h);
+        ctx.stroke();
+      }
+      for (let gy = ws.y + 48; gy < ws.y + ws.h; gy += 48) {
+        ctx.beginPath();
+        ctx.moveTo(ws.x, gy);
+        ctx.lineTo(ws.x + ws.w, gy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(ws.x, ws.y, ws.w, 12);
+      ctx.fillRect(ws.x + ws.w - 12, ws.y, 12, ws.h);
+      ctx.fillRect(ws.x, ws.y + ws.h - 12, ws.w, 12);
+      ctx.fillRect(ws.x, ws.y, 12, 70);
+      ctx.fillRect(ws.x, ws.y + ws.h - 70, 12, 70);
+
+      ctx.fillStyle = "#1e3a8a";
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(ws.x + 30, ws.y - 26, ws.w - 60, 44, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "900 17px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("BERKAT MOTOR", ws.x + ws.w / 2, ws.y - 7);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText("Bengkel Mobil Jl. Jendral Sudriman Tibung Raya Kandangan", ws.x + ws.w / 2, ws.y + 9);
+
+      const pk = WORLD.parking;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const px = pk.x + 80 + i * 115;
+        ctx.strokeRect(px, pk.y + 340, 82, 130);
+      }
+
+      drawTree(ctx, 355, 38, 28);
+      drawTree(ctx, 875, 42, 30);
+      drawTree(ctx, 880, 390, 26);
+      drawTree(ctx, 360, 1595, 28);
+      drawTree(ctx, 875, 1595, 30);
+    }
+
+    function drawLanggarWithMosqueDome(ctx) {
+      const lg = WORLD.langgar;
+
+      ctx.fillStyle = "#d6c7b2";
+      ctx.beginPath();
+      ctx.roundRect(lg.x, lg.y, lg.w, lg.h, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#a89882";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = "#bae6fd";
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(lg.x + lg.w - 115, lg.y + 24, 90, 56, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0369a1";
+      ctx.font = "800 9px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TEMPAT WUDHU", lg.x + lg.w - 70, lg.y + 93);
+
+      const bx = lg.x + 95;
+      const by = lg.y + 62;
+      const bw = 310;
+      const bh = 250;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.beginPath();
+      ctx.roundRect(bx + 10, by + 12, bw, bh, 18);
+      ctx.fill();
+
+      const roofGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      roofGrad.addColorStop(0, "#d97706");
+      roofGrad.addColorStop(0.5, "#b45309");
+      roofGrad.addColorStop(1, "#78350f");
+      ctx.fillStyle = roofGrad;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.roundRect(bx + 24, by + 24, bw - 48, bh - 48, 14);
+      ctx.fill();
+
+      const centerX = bx + bw / 2;
+      const centerY = by + bh / 2 - 4;
+      const domeRadius = 74;
+
+      ctx.fillStyle = "rgba(6, 78, 59, 0.35)";
+      ctx.beginPath();
+      ctx.arc(centerX + 6, centerY + 8, domeRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      const domeGrad = ctx.createRadialGradient(
+        centerX - 24,
+        centerY - 24,
+        10,
+        centerX,
+        centerY,
+        domeRadius
+      );
+      domeGrad.addColorStop(0, "#34d399");
+      domeGrad.addColorStop(0.45, "#059669");
+      domeGrad.addColorStop(0.85, "#065f46");
+      domeGrad.addColorStop(1, "#022c22");
+
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, domeRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(centerX + Math.cos(a) * domeRadius, centerY + Math.sin(a) * domeRadius);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 2, 7, 0.4, Math.PI * 1.75);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#065f46";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(centerX - 88, by + bh - 26, 176, 26, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#064e3b";
+      ctx.font = "900 11px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LANGGAR AL-HUSNA", centerX, by + bh - 9);
+    }
+
+    function drawTree(ctx, x, y, r) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+      ctx.beginPath();
+      ctx.arc(x + 5, y + 6, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 4, x, y, r);
+      grad.addColorStop(0, "#4ade80");
+      grad.addColorStop(0.65, "#16a34a");
+      grad.addColorStop(1, "#14532d");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawOilSpills(ctx) {
+      gameState.oilSpills.forEach((oil) => {
+        ctx.save();
+        ctx.globalAlpha = oil.alpha;
+
+        const pts = oil.blob.points;
+        if (pts.length > 2) {
+          ctx.beginPath();
+          const firstMidX = oil.x + (pts[pts.length - 1].x + pts[0].x) / 2;
+          const firstMidY = oil.y + (pts[pts.length - 1].y + pts[0].y) / 2;
+          ctx.moveTo(firstMidX, firstMidY);
+
+          for (let i = 0; i < pts.length; i++) {
+            const curr = pts[i];
+            const next = pts[(i + 1) % pts.length];
+            const midX = oil.x + (curr.x + next.x) / 2;
+            const midY = oil.y + (curr.y + next.y) / 2;
+            ctx.quadraticCurveTo(oil.x + curr.x, oil.y + curr.y, midX, midY);
+          }
+          ctx.closePath();
+
+          const grad = ctx.createRadialGradient(
+            oil.x - oil.radius * 0.25,
+            oil.y - oil.radius * 0.25,
+            3,
+            oil.x,
+            oil.y,
+            oil.radius * 1.25
+          );
+          grad.addColorStop(0, "#1e242d");
+          grad.addColorStop(0.45, "#090b0f");
+          grad.addColorStop(0.88, "#030406");
+          grad.addColorStop(1, "rgba(3, 4, 6, 0.85)");
+
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+          ctx.beginPath();
+          ctx.ellipse(oil.x - oil.radius * 0.24, oil.y - oil.radius * 0.2, oil.radius * 0.34, oil.radius * 0.14, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.09)";
+          ctx.beginPath();
+          ctx.ellipse(oil.x + oil.radius * 0.22, oil.y + oil.radius * 0.24, oil.radius * 0.22, oil.radius * 0.09, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        oil.blob.droplets.forEach((d) => {
+          ctx.fillStyle = "#06080b";
+          ctx.beginPath();
+          ctx.ellipse(oil.x + d.x, oil.y + d.y, d.rx, d.ry, d.rot, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      });
+    }
+
+    function drawWorkshopStations(ctx) {
+      WORLD.slots.forEach((slot) => {
+        ctx.strokeStyle = slot.id === 1 ? "rgba(59, 130, 246, 0.65)" : "rgba(16, 185, 129, 0.65)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 6]);
+        ctx.strokeRect(slot.x - 42, slot.y - 56, 84, 112);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(slot.x - 52, slot.y - 12, 10, 24);
+        ctx.fillRect(slot.x + 42, slot.y - 12, 10, 24);
+
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "800 10px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`SLOT ${slot.id} (${slot.mechanicName.toUpperCase()})`, slot.x, slot.y + 68);
+      });
+
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(790, 505, 85, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawHRudiAndBoxes(ctx) {
+      const hr = WORLD.hRudi;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+      ctx.beginPath();
+      ctx.ellipse(hr.x, hr.y + 22, 22, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(hr.x - 12, hr.y + 4, 10, 15);
+      ctx.fillRect(hr.x + 2, hr.y + 4, 10, 15);
+      ctx.fillStyle = "#e0ac69";
+      ctx.fillRect(hr.x - 11, hr.y + 19, 8, 5);
+      ctx.fillRect(hr.x + 3, hr.y + 19, 8, 5);
+
+      const shirtGrad = ctx.createLinearGradient(hr.x - 18, hr.y - 16, hr.x + 18, hr.y + 8);
+      shirtGrad.addColorStop(0, "#ffffff");
+      shirtGrad.addColorStop(1, "#e2e8f0");
+      ctx.fillStyle = shirtGrad;
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(hr.x, hr.y - 4, 19, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e0ac69";
+      ctx.beginPath();
+      ctx.arc(hr.x - 19, hr.y - 4, 5, 0, Math.PI * 2);
+      ctx.arc(hr.x + 19, hr.y - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e0ac69";
+      ctx.beginPath();
+      ctx.arc(hr.x, hr.y - 23, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      const hairGrad = ctx.createLinearGradient(hr.x - 13, hr.y - 37, hr.x + 13, hr.y - 22);
+      hairGrad.addColorStop(0, "#b8824a");
+      hairGrad.addColorStop(0.5, "#9c6b3b");
+      hairGrad.addColorStop(1, "#7c522a");
+      ctx.fillStyle = hairGrad;
+      ctx.beginPath();
+      ctx.arc(hr.x, hr.y - 25, 13.5, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.quadraticCurveTo(hr.x + 6, hr.y - 29, hr.x, hr.y - 31);
+      ctx.quadraticCurveTo(hr.x - 6, hr.y - 29, hr.x - 13, hr.y - 24);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(hr.x - 4.5, hr.y - 23, 1.5, 0, Math.PI * 2);
+      ctx.arc(hr.x + 4.5, hr.y - 23, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#4b5563";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(hr.x - 5.5, hr.y - 18);
+      ctx.quadraticCurveTo(hr.x, hr.y - 20, hr.x + 5.5, hr.y - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(hr.x - 34, hr.y - 54, 68, 16, 8);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "900 10px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("H. RUDI", hr.x, hr.y - 43);
+
+      WORLD.boxes.forEach((box) => {
+        const meta = getItemMeta(box.itemId);
+        const isNear = gameState.nearbyTarget && gameState.nearbyTarget.type === "box" && gameState.nearbyTarget.itemId === box.itemId;
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+        ctx.beginPath();
+        ctx.roundRect(box.x - 24, box.y - 18, 52, 44, 8);
+        ctx.fill();
+
+        const boxGrad = ctx.createLinearGradient(box.x - 24, box.y - 22, box.x + 24, box.y + 22);
+        boxGrad.addColorStop(0, isNear ? "#fde68a" : "#d97706");
+        boxGrad.addColorStop(1, isNear ? "#f59e0b" : "#92400e");
+        ctx.fillStyle = boxGrad;
+        ctx.strokeStyle = isNear ? "#ffffff" : "#451a03";
+        ctx.lineWidth = isNear ? 3 : 2;
+        ctx.beginPath();
+        ctx.roundRect(box.x - 24, box.y - 22, 48, 44, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        drawItemIcon(ctx, box.itemId, box.x, box.y - 2, 1.05);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.roundRect(box.x - 28, box.y + 24, 56, 14, 5);
+        ctx.fill();
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 8.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(meta.name.toUpperCase(), box.x, box.y + 34);
+      });
+    }
+
+    function drawMechanicNPC(ctx, slot, car) {
+      const model = {
+        skin: "#f1c27d",
+        shirt: slot.shirtColor,
+        pants: "#0f172a",
+        hair: "#1e293b",
+        hat: slot.id === 1 ? "cap_blue" : "none"
+      };
+      drawCharacterSprite(ctx, slot.mechX, slot.mechY, model, "right", 0, null, 0);
+
+      ctx.fillStyle = slot.id === 1 ? "rgba(30, 58, 138, 0.92)" : "rgba(6, 95, 70, 0.92)";
+      ctx.beginPath();
+      ctx.roundRect(slot.mechX - 30, slot.mechY + 23, 60, 15, 7);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(slot.mechanicName, slot.mechX, slot.mechY + 34);
+
+      if (car && car.phase === "repairing") {
+        const bx = slot.mechX;
+        const by = slot.mechY - 56 + Math.sin(Date.now() / 220) * 3;
+        const isAngry = car.mechanicMood === "angry";
+
+        ctx.fillStyle = isAngry ? "#fee2e2" : "#ffffff";
+        ctx.strokeStyle = isAngry ? "#dc2626" : "#0f172a";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(bx - 28, by - 22, 56, 38, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bx - 6, by + 16);
+        ctx.lineTo(bx, by + 24);
+        ctx.lineTo(bx + 6, by + 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (isAngry) {
+          ctx.font = "18px sans-serif";
+          ctx.fillText("😡", bx, by + 2);
+        } else {
+          drawItemIcon(ctx, car.requestedItem, bx, by - 7, 0.9);
+          const meta = getItemMeta(car.requestedItem);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "900 8px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(meta.name.toUpperCase(), bx, by + 12);
+        }
+      }
+    }
+
+    function drawPlayerEntity(ctx, playerObj, model, isLocal) {
+      drawCharacterSprite(
+        ctx,
+        playerObj.x,
+        playerObj.y,
+        model,
+        playerObj.dir,
+        playerObj.walkCycle,
+        playerObj.heldItem,
+        playerObj.fallAngle
+      );
+
+      ctx.font = "800 10px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      const label = isLocal ? `${playerObj.nama} (Kamu)` : playerObj.nama;
+      const textW = ctx.measureText(label).width + 12;
+
+      ctx.fillStyle = isLocal ? "rgba(245, 158, 11, 0.95)" : "rgba(15, 23, 42, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(playerObj.x - textW / 2, playerObj.y - 47, textW, 15, 7);
+      ctx.fill();
+
+      ctx.fillStyle = isLocal ? "#0f172a" : "#f8fafc";
+      ctx.fillText(label, playerObj.x, playerObj.y - 36);
+    }
+
+    function drawCharacterSprite(ctx, x, y, model, dir, walkCycle, heldItem, fallAngle) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(0, 20, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (fallAngle) {
+        ctx.rotate(fallAngle);
+      }
+
+      const swing = Math.sin(walkCycle) * 4;
+
+      ctx.fillStyle = model.pants;
+      ctx.fillRect(-8, 4 + swing * 0.5, 6, 13);
+      ctx.fillRect(2, 4 - swing * 0.5, 6, 13);
+
+      ctx.fillStyle = model.shirt;
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-11, -12, 22, 18, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = model.skin;
+      ctx.beginPath();
+      ctx.arc(-13, -3 - swing * 0.6, 4, 0, Math.PI * 2);
+      ctx.arc(13, -3 + swing * 0.6, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = model.skin;
+      ctx.beginPath();
+      ctx.arc(0, -21, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (model.hat === "hijab_pink" || model.hat === "hijab_green") {
+        ctx.fillStyle = model.hat === "hijab_pink" ? "#db2777" : "#059669";
+        ctx.beginPath();
+        ctx.arc(0, -20, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = model.skin;
+        ctx.beginPath();
+        ctx.arc(0, -20, 8.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = model.hair;
+        ctx.beginPath();
+        ctx.arc(0, -23, 10.5, Math.PI, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (model.hat && model.hat.startsWith("cap_")) {
+        const capColors = { cap_blue: "#1d4ed8", cap_red: "#b91c1c", cap_green: "#15803d", cap_yellow: "#eab308", cap_white: "#f8fafc" };
+        ctx.fillStyle = capColors[model.hat] || "#2563eb";
+        ctx.beginPath();
+        ctx.arc(0, -24, 11, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-10, -25, 22, 3.5);
+      } else if (model.hat === "peci") {
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath();
+        ctx.roundRect(-9, -33, 18, 9, 2);
+        ctx.fill();
+      } else if (model.hat === "bandana") {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(-10.5, -27, 21, 4);
+      }
+
+      if (dir !== "up") {
+        const eyeOffsetX = dir === "left" ? -3 : dir === "right" ? 3 : 0;
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-3.5 + eyeOffsetX, -20, 1.4, 0, Math.PI * 2);
+        ctx.arc(3.5 + eyeOffsetX, -20, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (heldItem && !fallAngle) {
+        drawItemIcon(ctx, heldItem, 0, -5, 0.88);
+      }
+
+      ctx.restore();
+    }
+
+    function drawCarSprite(ctx, x, y, angle, palette, hoodOpen) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(-42, -21, 88, 46, 12);
+      ctx.fill();
+
+      const bodyGrad = ctx.createLinearGradient(0, -22, 0, 22);
+      bodyGrad.addColorStop(0, palette.roof);
+      bodyGrad.addColorStop(0.5, palette.body);
+      bodyGrad.addColorStop(1, "#1e293b");
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-42, -22, 84, 44, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(-14, -17, 30, 34, 6);
+      ctx.fill();
+
+      ctx.fillStyle = palette.roof;
+      ctx.beginPath();
+      ctx.roundRect(-10, -15, 20, 30, 5);
+      ctx.fill();
+
+      if (hoodOpen) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(18, -15, 18, 30);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(21, -10, 12, 20);
+        ctx.fillStyle = palette.body;
+        ctx.strokeStyle = "#0f172a";
+        ctx.fillRect(14, -17, 6, 34);
+        ctx.strokeRect(14, -17, 6, 34);
+      }
+
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(38, -17, 4, 8);
+      ctx.fillRect(38, 9, 4, 8);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(-42, -17, 3, 8);
+      ctx.fillRect(-42, 9, 3, 8);
+
+      ctx.restore();
+    }
+
+    function drawMotorcycleSprite(ctx, x, y, goingDown, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (!goingDown) ctx.rotate(Math.PI);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-4, -18, 8, 36);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(-7, -10, 14, 20, 5);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(0, -2, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawItemIcon(ctx, itemId, x, y, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      if (itemId === "oli") {
+        ctx.fillStyle = "#f59e0b";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-9, -11, 18, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(2, -15, 5, 4);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 7px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("OLI", 0, 3);
+      } else if (itemId === "kunci") {
+        ctx.rotate(-Math.PI / 4);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-12, -3, 24, 6);
+        ctx.strokeRect(-12, -3, 24, 6);
+        ctx.beginPath();
+        ctx.arc(-12, 0, 5.5, 0, Math.PI * 2);
+        ctx.arc(12, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (itemId === "kompressor") {
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-13, -6, 26, 14, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-7, -12, 14, 6);
+      } else if (itemId === "ban") {
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (itemId === "aki") {
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-12, -9, 24, 18, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(-9, -13, 5, 4);
+        ctx.fillStyle = "#3b82f6";
+        ctx.fillRect(4, -13, 5, 4);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * 15. DUAL SYNC: FIREBASE REALTIME DB + GOOGLE SHEETS
+     * ============================================================================
+     */
+    async function syncToFirebaseNow() {
+      if (!FirebaseBridge.isEnabled()) return;
+      const p = gameState.localPlayer;
+      const peers = await FirebaseBridge.syncPlayer(p);
+
+      if (Array.isArray(peers)) {
+        const existingMap = new Map(gameState.otherPlayers.map((o) => [o.id, o]));
+        const realPeers = peers.map((rp) => {
+          const prev = existingMap.get(rp.id);
+          return {
+            id: rp.id,
+            nama: rp.nama,
+            noHp: rp.no_hp,
+            modelId: Number(rp.model_id) || 1,
+            score: Number(rp.skor) || 0,
+            x: prev ? prev.x : Number(rp.pos_x) || 460,
+            y: prev ? prev.y : Number(rp.pos_y) || 880,
+            targetX: Number(rp.pos_x) || 460,
+            targetY: Number(rp.pos_y) || 880,
+            dir: rp.arah || "down",
+            heldItem: rp.item_bawa || null,
+            stunTimer: Number(rp.status_jatuh) ? 1.5 : 0,
+            fallAngle: Number(rp.status_jatuh) ? 1.3 : 0,
+            walkCycle: prev ? prev.walkCycle : 0,
+            isBot: false
+          };
+        });
+
+        if (gameState.enableBots) {
+          const bots = gameState.otherPlayers.filter((o) => o.isBot);
+          const neededBots = Math.max(0, 4 - (1 + realPeers.length));
+          gameState.otherPlayers = [...realPeers, ...bots.slice(0, neededBots)];
+        } else {
+          gameState.otherPlayers = realPeers;
+        }
+        updateLeaderboardList();
+      }
+    }
+
+    async function syncToGoogleSheetNow(scoreChanged = false, deliveredItemName = "") {
+      const p = gameState.localPlayer;
+      const res = await GoogleSheetBridge.callBackend("syncState", {
+        player: {
+          id: p.id,
+          nama: p.nama,
+          no_hp: p.noHp,
+          model_id: p.modelId,
+          skor: p.score,
+          pos_x: Math.round(p.x),
+          pos_y: Math.round(p.y),
+          arah: p.dir,
+          item_bawa: p.heldItem || "",
+          status_jatuh: p.stunTimer > 0 ? 1 : 0,
+          sisa_waktu: Math.round(p.remainingSeconds)
+        },
+        scoreChanged,
+        deliveredItemName
+      });
+
+      if (res && res.ok) {
+        if (Array.isArray(res.leaderboard)) {
+          gameState.top10Leaderboard = res.leaderboard;
+        }
+        updateLeaderboardList();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 16. START GAME, REPLAY & BOOTSTRAP
+     * ============================================================================
+     */
+    function resizeCanvas() {
+      const frame = document.getElementById("phone-frame");
+      const canvas = document.getElementById("gameCanvas");
+      canvas.width = frame.clientWidth || window.innerWidth;
+      canvas.height = frame.clientHeight || window.innerHeight;
+    }
+
+    async function startNew4MinuteSession() {
+      const p = gameState.localPlayer;
+      p.score = 0;
+      p.x = 390 + Math.random() * 80;
+      p.y = 850 + Math.random() * 60;
+      p.heldItem = null;
+      p.stunTimer = 0;
+      p.fallAngle = 0;
+      p.remainingSeconds = SESSION_DURATION_SECONDS;
+      p.startedAt = Date.now();
+      gameState.lastTimerDisplay = "";
+
+      gameState.enableBots = document.getElementById("checkbox-add-bots").checked;
+      configureBotsForSession();
+      resolveEntityObstacles(p, 15);
+
+      gameState.started = true;
+      gameState.ended = false;
+
+      document.getElementById("lobby-modal").classList.add("hidden");
+      document.getElementById("result-modal").classList.add("hidden");
+      document.getElementById("hud-top").classList.remove("hidden");
+      document.getElementById("hud-controls").classList.remove("hidden");
+
+      updateHudPlayerInfo();
+      updateTimerHUD();
+      AudioEngine.startMusic();
+      showToast(`Selamat bertugas ${p.nama}! Waktu kamu 4 menit!`, "success");
+
+      await Promise.all([
+        syncToFirebaseNow(),
+        syncToGoogleSheetNow(false, "")
+      ]);
+    }
+
+    function initApp() {
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+
+      renderAvatarGrid();
+      initTraffic();
+      setupControls();
+
+      // Ensure BOT checkbox starts unchecked by default
+      document.getElementById("checkbox-add-bots").checked = false;
+
+      // Music toggles
+      const btnLobbyMusic = document.getElementById("btn-lobby-music");
+      const btnHudMusic = document.getElementById("btn-hud-music");
+      function syncMusicUI(isOn) {
+        btnLobbyMusic.textContent = isOn ? "🎵 Musik: ON" : "🔇 Musik: OFF";
+        btnHudMusic.textContent = isOn ? "🎵" : "🔇";
+      }
+      btnLobbyMusic.addEventListener("click", () => syncMusicUI(AudioEngine.toggleMusic()));
+      btnHudMusic.addEventListener("click", () => syncMusicUI(AudioEngine.toggleMusic()));
+
+      // Leaderboard Drawer Toggle
+      const drawer = document.getElementById("hud-leaderboard-drawer");
+      document.getElementById("btn-hud-rank").addEventListener("click", () => drawer.classList.toggle("hidden"));
+      document.getElementById("btn-close-rank").addEventListener("click", () => drawer.classList.add("hidden"));
+
+      // Camera View Toggle
+      document.getElementById("btn-toggle-cam").addEventListener("click", () => {
+        gameState.cameraMode = gameState.cameraMode === "follow" ? "overview" : "follow";
+        showToast(gameState.cameraMode === "follow" ? "Kamera: Ikuti Karakter" : "Kamera: Bengkel Luas", "info");
+      });
+
+      // Exit Button -> Finish session & show Top 1-10 results
+      document.getElementById("btn-exit-lobby").addEventListener("click", () => {
+        finishPlayerSession("exit");
+      });
+
+      // Result Modal Actions
+      document.getElementById("btn-result-lobby").addEventListener("click", () => {
+        document.getElementById("result-modal").classList.add("hidden");
+        document.getElementById("lobby-modal").classList.remove("hidden");
+      });
+      document.getElementById("btn-result-replay").addEventListener("click", () => {
+        startNew4MinuteSession();
+      });
+
+      // Start Game Form Submission
+      document.getElementById("btn-start-game").addEventListener("click", () => {
+        const nama = document.getElementById("input-nama").value.trim();
+        const noHp = document.getElementById("input-hp").value.trim();
+        const errBox = document.getElementById("lobby-error");
+
+        if (nama.length < 2) {
+          errBox.textContent = "Harap isi Nama Player minimal 2 huruf.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (noHp.length < 8) {
+          errBox.textContent = "Harap isi Nomor HP yang valid (minimal 8 digit).";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        errBox.classList.add("hidden");
+
+        gameState.localPlayer.nama = nama;
+        gameState.localPlayer.noHp = noHp;
+        startNew4MinuteSession();
+      });
+
+      window.addEventListener("beforeunload", () => {
+        if (gameState.started) {
+          FirebaseBridge.removePlayer(gameState.localPlayer.id);
+        }
+      });
+
+      // Main 60 FPS Animation Loop
+      let lastTime = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        updateGame(dt);
+        renderGame();
+        requestAnimationFrame(gameLoop);
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
