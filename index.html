@@ -104,7 +104,7 @@
             class="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center justify-center">
             🎥
           </button>
-          <button id="btn-exit-lobby" type="button" title="Selesai & Lihat Hasil"
+          <button id="btn-exit-lobby" type="button" title="Selesai & Simpan Skor Akhir"
             class="w-7 h-7 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 text-xs font-bold flex items-center justify-center">
             ✕
           </button>
@@ -183,7 +183,7 @@
         <!-- Current Player Summary Card -->
         <div class="mt-3 bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-3 flex items-center justify-between text-left">
           <div class="min-w-0">
-            <div class="text-[10px] font-bold text-slate-400 uppercase">Capaian Kamu</div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase">Skor Akhir Kamu</div>
             <div id="result-player-name" class="text-sm font-black text-white truncate">Player</div>
             <div id="result-player-hp" class="text-[11px] font-mono text-slate-400">08xxxxxxxx</div>
           </div>
@@ -195,7 +195,7 @@
           </div>
         </div>
         <div id="result-sync-status" class="mt-2 text-[10px] font-bold text-sky-300">
-          💾 Raihan poin berhasil disimpan!
+          💾 Skor akhir berhasil dicatat!
         </div>
       </div>
 
@@ -641,7 +641,8 @@
         if (!isEnabled() || !playerId) return;
         try {
           await fetch(`${dbUrl}/active_players/${encodeURIComponent(playerId)}.json`, {
-            method: "DELETE"
+            method: "DELETE",
+            keepalive: true
           });
         } catch (e) {}
       }
@@ -657,7 +658,7 @@
 
     /**
      * ============================================================================
-     * 5. GOOGLE SHEETS BRIDGE (NAMA, NO HP, SKOR & TOP 1-10 RECAP)
+     * 5. GOOGLE SHEETS BRIDGE (HANYA MENCATAT SKOR AKHIR 1X SAAT SELESAI / KELUAR)
      * ============================================================================
      */
     const GoogleSheetBridge = (() => {
@@ -707,7 +708,8 @@
         }
       }
 
-      async function callBackend(action, payload) {
+      // Read-only fetch to display existing Top 1-10 scores without writing any row
+      async function fetchTop10Only() {
         const mode = getMode();
         if (mode === "native") {
           return new Promise((resolve) => {
@@ -715,7 +717,34 @@
               window.google.script.run
                 .withSuccessHandler((res) => resolve(res))
                 .withFailureHandler(() => resolve(null))
-                .handleApiRequest(JSON.stringify({ action, ...payload }));
+                .getTop10Response();
+            } catch (e) {
+              resolve(null);
+            }
+          });
+        } else if (mode === "webapp") {
+          try {
+            const response = await fetch(webAppUrl, { method: "GET" });
+            return await response.json();
+          } catch (e) {
+            return null;
+          }
+        }
+        return null;
+      }
+
+      // Write ONLY ONCE when player finishes 4 minutes OR stops/exits mid-game
+      async function recordFinalScoreOnce(payload, useKeepAlive = false) {
+        const mode = getMode();
+        const bodyObj = { action: "finishSession", ...payload };
+
+        if (mode === "native") {
+          return new Promise((resolve) => {
+            try {
+              window.google.script.run
+                .withSuccessHandler((res) => resolve(res))
+                .withFailureHandler(() => resolve(null))
+                .handleApiRequest(JSON.stringify(bodyObj));
             } catch (e) {
               resolve(null);
             }
@@ -724,9 +753,11 @@
           try {
             const response = await fetch(webAppUrl, {
               method: "POST",
+              keepalive: useKeepAlive,
               headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({ action, ...payload })
+              body: JSON.stringify(bodyObj)
             });
+            if (useKeepAlive) return null;
             return await response.json();
           } catch (e) {
             return null;
@@ -739,7 +770,8 @@
         getMode,
         saveLocalScoreRecord,
         getLocalScoreRecords,
-        callBackend
+        fetchTop10Only,
+        recordFinalScoreOnce
       };
     })();
 
@@ -768,29 +800,19 @@
       ]
     };
 
-    // Static solid building walls, mosque building, wudhu area, lift pillars, workbench, and item boxes
     const STATIC_SOLID_RECTS = [
-      // Langgar Al-Husna main building (bx = 330+95 = 425, by = 40+62 = 102, bw = 310, bh = 250)
       { x: 425, y: 102, w: 310, h: 250 },
-      // Tempat Wudhu inside Langgar yard
       { x: WORLD.langgar.x + WORLD.langgar.w - 115, y: WORLD.langgar.y + 24, w: 90, h: 56 },
-      // Bengkel Berkat Motor Top Wall + Signboard
       { x: WORLD.workshop.x, y: WORLD.workshop.y - 26, w: WORLD.workshop.w, h: 38 },
-      // Bengkel Right Wall
       { x: WORLD.workshop.x + WORLD.workshop.w - 12, y: WORLD.workshop.y, w: 12, h: WORLD.workshop.h },
-      // Bengkel Bottom Wall
       { x: WORLD.workshop.x, y: WORLD.workshop.y + WORLD.workshop.h - 12, w: WORLD.workshop.w, h: 12 },
-      // Bengkel Left Wall Pillars (leaving wide open entrance in the middle)
       { x: WORLD.workshop.x, y: WORLD.workshop.y, w: 12, h: 70 },
       { x: WORLD.workshop.x, y: WORLD.workshop.y + WORLD.workshop.h - 70, w: 12, h: 70 },
-      // Workbench inside workshop
       { x: 790, y: 505, w: 85, h: 34 },
-      // Hydraulic lift pillars at Slot 1 & Slot 2
       { x: WORLD.slots[0].x - 52, y: WORLD.slots[0].y - 12, w: 10, h: 24 },
       { x: WORLD.slots[0].x + 42, y: WORLD.slots[0].y - 12, w: 10, h: 24 },
       { x: WORLD.slots[1].x - 52, y: WORLD.slots[1].y - 12, w: 10, h: 24 },
       { x: WORLD.slots[1].x + 42, y: WORLD.slots[1].y - 12, w: 10, h: 24 },
-      // 5 Item Boxes at H. Rudi's post
       ...WORLD.boxes.map((b) => ({ x: b.x - 24, y: b.y - 22, w: 48, h: 44 }))
     ];
 
@@ -808,7 +830,6 @@
           entity.x += (dx / dist) * overlap;
           entity.y += (dy / dist) * overlap;
         } else {
-          // Center is inside rect: push out along nearest edge
           const leftPen = Math.abs(entity.x - rect.x);
           const rightPen = Math.abs(rect.x + rect.w - entity.x);
           const topPen = Math.abs(entity.y - rect.y);
@@ -834,12 +855,10 @@
     }
 
     function resolveEntityObstacles(entity, radius = 15) {
-      // 1. Buildings, walls, workbench, lift pillars, item boxes
       for (const rect of STATIC_SOLID_RECTS) {
         pushCircleOutOfRect(entity, rect, radius);
       }
 
-      // 2. Service cars (cannot walk through or step on cars!)
       for (const sc of gameState.serviceCars) {
         const isVertical = Math.abs(Math.sin(sc.angle)) > 0.7;
         const halfW = isVertical ? 23 : 43;
@@ -851,7 +870,6 @@
         );
       }
 
-      // 3. Road traffic cars & motorcycles (solid hull so players never step on them)
       for (const tc of gameState.trafficCars) {
         const halfW = tc.type === "car" ? 23 : 10;
         const halfH = tc.type === "car" ? 43 : 20;
@@ -862,13 +880,11 @@
         );
       }
 
-      // 4. NPCs (H. Rudi, Reddiy, Syifa)
       pushCircleOutOfCircle(entity, WORLD.hRudi.x, WORLD.hRudi.y, radius + 16);
       for (const slot of WORLD.slots) {
         pushCircleOutOfCircle(entity, slot.mechX, slot.mechY, radius + 13);
       }
 
-      // 5. World boundaries
       entity.x = Math.max(36, Math.min(WORLD_WIDTH - 36, entity.x));
       entity.y = Math.max(46, Math.min(WORLD_HEIGHT - 46, entity.y));
     }
@@ -881,7 +897,7 @@
     const gameState = {
       started: false,
       ended: false,
-      enableBots: false, // Default unchecked!
+      enableBots: false,
       cameraMode: "follow",
       camera: { x: 240, y: 520 },
       localPlayer: {
@@ -900,7 +916,8 @@
         fallAngle: 0,
         walkCycle: 0,
         remainingSeconds: SESSION_DURATION_SECONDS,
-        startedAt: 0
+        startedAt: 0,
+        sessionSavedToSheet: false
       },
       otherPlayers: [],
       top10Leaderboard: [],
@@ -917,7 +934,6 @@
       nearbyTarget: null,
       nearbyPushPlayer: null,
       lastFirebaseSyncAt: 0,
-      lastSheetSyncAt: 0,
       lastLocalSlotMutationAt: 0,
       lastTimerDisplay: ""
     };
@@ -1021,7 +1037,7 @@
             y: ry,
             radius,
             blob: generateBlobShape(radius),
-            life: 9 + Math.random() * 5, // Hilang sendiri setelah 9-14 detik
+            life: 9 + Math.random() * 5,
             alpha: 0
           });
           break;
@@ -1321,33 +1337,42 @@
       document.getElementById("hud-leaderboard-drawer").classList.add("hidden");
 
       const badge = document.getElementById("result-reason-badge");
+      const statusSelesaiText = reason === "timeout"
+        ? "Waktu 4 Menit Habis"
+        : "Berhenti di Tengah Permainan";
+
       badge.textContent = reason === "timeout"
         ? "⏰ WAKTU 4 MENIT HABIS!"
-        : "🏁 PEMAIN KELUAR / SELESAI";
+        : "🏁 BERHENTI DI TENGAH PERMAINAN";
 
       document.getElementById("result-player-name").textContent = lp.nama;
       document.getElementById("result-player-hp").textContent = lp.noHp;
       document.getElementById("result-player-score").textContent = lp.score;
 
       const syncStatusEl = document.getElementById("result-sync-status");
-      syncStatusEl.textContent = "💾 Raihan poin berhasil disimpan!";
+      syncStatusEl.textContent = "💾 Skor akhir berhasil dicatat!";
 
       renderResultTop10();
       document.getElementById("result-modal").classList.remove("hidden");
 
-      const res = await GoogleSheetBridge.callBackend("finishSession", {
-        player: {
-          id: lp.id,
-          nama: lp.nama,
-          no_hp: lp.noHp,
-          model_id: lp.modelId,
-          skor: lp.score
-        }
-      });
+      // Send ONLY ONCE to Google Sheet at the end of session
+      if (!lp.sessionSavedToSheet) {
+        lp.sessionSavedToSheet = true;
+        const res = await GoogleSheetBridge.recordFinalScoreOnce({
+          status_selesai: statusSelesaiText,
+          player: {
+            id: lp.id,
+            nama: lp.nama,
+            no_hp: lp.noHp,
+            model_id: lp.modelId,
+            skor: lp.score
+          }
+        }, false);
 
-      if (res && res.ok && Array.isArray(res.leaderboard)) {
-        gameState.top10Leaderboard = res.leaderboard;
-        renderResultTop10();
+        if (res && res.ok && Array.isArray(res.leaderboard)) {
+          gameState.top10Leaderboard = res.leaderboard;
+          renderResultTop10();
+        }
       }
     }
 
@@ -1594,7 +1619,6 @@
           FirebaseBridge.publishWorkshopSlots(gameState.serviceCars);
           updateHudPlayerInfo();
           syncToFirebaseNow();
-          syncToGoogleSheetNow(true, deliveredMeta.name);
         } else {
           car.mechanicMood = "angry";
           car.moodTimer = 2.4;
@@ -1694,7 +1718,7 @@
         return;
       }
 
-      // 1. Update Local Player Movement (Slower, smoother speed: 135 px/s)
+      // 1. Update Local Player Movement
       if (p.stunTimer > 0) {
         p.stunTimer -= dt;
         if (p.stunTimer <= 0) {
@@ -1729,7 +1753,6 @@
         }
       }
 
-      // Enforce solid obstacle collisions (players cannot pass through/step on cars or buildings)
       resolveEntityObstacles(p, 15);
 
       // 2. Update Oil Spills & Slip Check (Spill vanishes immediately after 1st step!)
@@ -1745,7 +1768,7 @@
         }
       }
 
-      // 3. Update Road Traffic & Collision (Slower traffic + solid push-out)
+      // 3. Update Road Traffic & Collision
       for (const tc of gameState.trafficCars) {
         tc.y += tc.vy * dt;
         if (tc.vy > 0 && tc.y > WORLD_HEIGHT + 90) tc.y = -90;
@@ -1761,7 +1784,7 @@
         }
       }
 
-      // 4. Update 2 Workshop Service Cars (Slower enter/exit + solid car body)
+      // 4. Update 2 Workshop Service Cars
       for (const sc of gameState.serviceCars) {
         const slot = WORLD.slots[sc.slotId - 1];
         if (sc.moodTimer > 0) {
@@ -1857,7 +1880,6 @@
           continue;
         }
 
-        // Bot oil check (also removes oil spill on 1st step)
         for (let i = gameState.oilSpills.length - 1; i >= 0; i--) {
           const oil = gameState.oilSpills[i];
           if (oil.alpha > 0.45 && Math.hypot(op.x - oil.x, op.y - oil.y) < oil.radius * 0.72) {
@@ -1942,15 +1964,11 @@
         gameState.camera.y += (targetCamY - gameState.camera.y) * Math.min(1, dt * 5);
       }
 
-      // 9. Fast Firebase Multiplayer Sync (every 400ms) + Google Sheet Sync (every 5s)
+      // 9. Real-time Firebase Sync ONLY (Google Sheet is NOT spammed during gameplay)
       const now = Date.now();
       if (now - gameState.lastFirebaseSyncAt > 400) {
         gameState.lastFirebaseSyncAt = now;
         syncToFirebaseNow();
-      }
-      if (now - gameState.lastSheetSyncAt > 5000) {
-        gameState.lastSheetSyncAt = now;
-        syncToGoogleSheetNow(false, "");
       }
     }
 
@@ -2976,7 +2994,7 @@
 
     /**
      * ============================================================================
-     * 15. DUAL SYNC: FIREBASE REALTIME DB + GOOGLE SHEETS
+     * 15. FIREBASE LIVE SYNC (MULTIPLAYER ONLY - NO GOOGLE SHEET SPAM)
      * ============================================================================
      */
     async function syncToFirebaseNow() {
@@ -3018,34 +3036,6 @@
       }
     }
 
-    async function syncToGoogleSheetNow(scoreChanged = false, deliveredItemName = "") {
-      const p = gameState.localPlayer;
-      const res = await GoogleSheetBridge.callBackend("syncState", {
-        player: {
-          id: p.id,
-          nama: p.nama,
-          no_hp: p.noHp,
-          model_id: p.modelId,
-          skor: p.score,
-          pos_x: Math.round(p.x),
-          pos_y: Math.round(p.y),
-          arah: p.dir,
-          item_bawa: p.heldItem || "",
-          status_jatuh: p.stunTimer > 0 ? 1 : 0,
-          sisa_waktu: Math.round(p.remainingSeconds)
-        },
-        scoreChanged,
-        deliveredItemName
-      });
-
-      if (res && res.ok) {
-        if (Array.isArray(res.leaderboard)) {
-          gameState.top10Leaderboard = res.leaderboard;
-        }
-        updateLeaderboardList();
-      }
-    }
-
     /**
      * ============================================================================
      * 16. START GAME, REPLAY & BOOTSTRAP
@@ -3060,6 +3050,7 @@
 
     async function startNew4MinuteSession() {
       const p = gameState.localPlayer;
+      p.id = "p_" + Math.random().toString(36).slice(2, 9);
       p.score = 0;
       p.x = 390 + Math.random() * 80;
       p.y = 850 + Math.random() * 60;
@@ -3068,6 +3059,7 @@
       p.fallAngle = 0;
       p.remainingSeconds = SESSION_DURATION_SECONDS;
       p.startedAt = Date.now();
+      p.sessionSavedToSheet = false;
       gameState.lastTimerDisplay = "";
 
       gameState.enableBots = document.getElementById("checkbox-add-bots").checked;
@@ -3087,10 +3079,37 @@
       AudioEngine.startMusic();
       showToast(`Selamat bertugas ${p.nama}! Waktu kamu 4 menit!`, "success");
 
-      await Promise.all([
-        syncToFirebaseNow(),
-        syncToGoogleSheetNow(false, "")
-      ]);
+      // Sync multiplayer presence to Firebase & read Top 10 scores (no write to Sheet yet!)
+      syncToFirebaseNow();
+      const topRes = await GoogleSheetBridge.fetchTop10Only();
+      if (topRes && topRes.ok && Array.isArray(topRes.leaderboard)) {
+        gameState.top10Leaderboard = topRes.leaderboard;
+        updateLeaderboardList();
+      }
+    }
+
+    function handleAbruptUnloadMidGame() {
+      const p = gameState.localPlayer;
+      if (gameState.started && !gameState.ended && !p.sessionSavedToSheet) {
+        p.sessionSavedToSheet = true;
+        GoogleSheetBridge.saveLocalScoreRecord({
+          nama: p.nama,
+          no_hp: p.noHp,
+          skor: p.score,
+          model_id: p.modelId
+        });
+        FirebaseBridge.removePlayer(p.id);
+        GoogleSheetBridge.recordFinalScoreOnce({
+          status_selesai: "Berhenti di Tengah Permainan",
+          player: {
+            id: p.id,
+            nama: p.nama,
+            no_hp: p.noHp,
+            model_id: p.modelId,
+            skor: p.score
+          }
+        }, true);
+      }
     }
 
     function initApp() {
@@ -3101,7 +3120,6 @@
       initTraffic();
       setupControls();
 
-      // Ensure BOT checkbox starts unchecked by default
       document.getElementById("checkbox-add-bots").checked = false;
 
       // Music toggles
@@ -3125,7 +3143,7 @@
         showToast(gameState.cameraMode === "follow" ? "Kamera: Ikuti Karakter" : "Kamera: Bengkel Luas", "info");
       });
 
-      // Exit Button -> Finish session & show Top 1-10 results
+      // Exit Button -> Finish session & record final score once
       document.getElementById("btn-exit-lobby").addEventListener("click", () => {
         finishPlayerSession("exit");
       });
@@ -3162,11 +3180,9 @@
         startNew4MinuteSession();
       });
 
-      window.addEventListener("beforeunload", () => {
-        if (gameState.started) {
-          FirebaseBridge.removePlayer(gameState.localPlayer.id);
-        }
-      });
+      // Record final score once even if player closes browser/tab mid-game
+      window.addEventListener("pagehide", handleAbruptUnloadMidGame);
+      window.addEventListener("beforeunload", handleAbruptUnloadMidGame);
 
       // Main 60 FPS Animation Loop
       let lastTime = performance.now();
